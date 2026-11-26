@@ -196,7 +196,7 @@ export function requestBooking(input: BookingRequestInput, now: Date) {
       || String(input.startDate) < bangkokDate(now)) refuse('bad_dates');
     await expireBookings(client, now);
 
-    const room = (await client.query('SELECT room_number FROM rooms WHERE id = ?', [input.roomId])).rows[0];
+    const room = (await client.query('SELECT room_number, booking_fee FROM rooms WHERE id = ?', [input.roomId])).rows[0];
     if (!room) refuse('room_not_found');
     const created = await createContractTx(client, {
       account: {
@@ -206,7 +206,7 @@ export function requestBooking(input: BookingRequestInput, now: Date) {
       roomId: input.roomId,
       startDate: input.startDate,
       endDate: input.endDate,
-      depositAmount: bookingFeeFor(room.room_number),
+      depositAmount: bookingFeeFor(room),
       status: 'BookingRequested',
       requireRoomFree: true,
       // One booking/contract per account until it ends (requested, approved, paid, waiting to move in, or living here)
@@ -225,7 +225,7 @@ export function requestBooking(input: BookingRequestInput, now: Date) {
 
 async function lockBooking(client: Client, contractId: number) {
   const c = (await client.query(
-    `SELECT c.*, t.email AS tenant_email, t.user_id AS tenant_user_id, r.room_number, COALESCE(r.dorm_id, 1) AS dorm_id
+    `SELECT c.*, t.email AS tenant_email, t.user_id AS tenant_user_id, r.room_number, r.booking_fee, COALESCE(r.dorm_id, 1) AS dorm_id
      FROM contracts c JOIN rooms r ON r.id = c.room_id LEFT JOIN tenants t ON t.id = c.tenant_id
      WHERE c.id = ? FOR UPDATE`,
     [contractId]
@@ -243,7 +243,7 @@ export function approveBooking(contractId: number, by: number, now: Date) {
     if (c.status !== 'BookingRequested') refuse('not_requested');
 
     const { payBy, uploadBy } = bookingDeadlines(now);
-    const fee = bookingFeeFor(c.room_number);
+    const fee = bookingFeeFor(c);
     const billId = (await client.query(
       `INSERT INTO bills (tenant_id, dorm_id, room_number, title, amount, room_amount, water_amount, electric_amount, water_units, electric_units,
          billing_cycle, due_date, status, bill_type, slip_verified)
@@ -254,6 +254,7 @@ export function approveBooking(contractId: number, by: number, now: Date) {
       "UPDATE contracts SET status = 'BookingApproved', approved_at = ?, approved_by = ?, expires_at = ?, booking_bill_id = ? WHERE id = ?",
       [now, by, uploadBy, billId, contractId]
     );
+    await client.query("UPDATE rooms SET status = 'Reserved' WHERE id = ?", [c.room_id]);
     return { contractId, billId: Number(billId), payBy, uploadBy, tenantUserId: c.tenant_user_id as number | null, tenantEmail: c.tenant_email as string, roomNumber: c.room_number as string, fee };
   });
 }
@@ -450,7 +451,7 @@ export function retroactiveApproveBooking(contractId: number, by: number, now: D
     }
 
     // Check if the room is still available
-    const room = (await client.query('SELECT id, status, room_number FROM rooms WHERE id = ? FOR UPDATE', [c.room_id])).rows[0];
+    const room = (await client.query('SELECT id, status, room_number, booking_fee FROM rooms WHERE id = ? FOR UPDATE', [c.room_id])).rows[0];
     if (!room) refuse('room_not_found', 'ไม่พบห้องพัก');
     if (['occupied', 'maintenance'].includes(room.status)) {
       refuse('room_unavailable', `ห้อง ${room.room_number} ไม่ว่างในขณะนี้ (มีผู้เช่าหรือปิดปรับปรุง)`);
@@ -459,7 +460,7 @@ export function retroactiveApproveBooking(contractId: number, by: number, now: D
     // Re-reserve room
     await client.query("UPDATE rooms SET status = 'reserved' WHERE id = ?", [c.room_id]);
 
-    const fee = bookingFeeFor(room.room_number);
+    const fee = bookingFeeFor(room);
     let billId = c.booking_bill_id;
 
     if (!billId) {

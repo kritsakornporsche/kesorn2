@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "security",
+  },
+  allowedDevOrigins: [
+    "dev-kesorn.phannext.com",
+    "localhost:4002",
+    "localhost:4001",
+  ],
   poweredByHeader: false,
   typescript: {
     ignoreBuildErrors: true,

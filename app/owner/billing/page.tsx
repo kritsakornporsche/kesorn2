@@ -436,11 +436,13 @@ export default function OwnerMonthlyBillingPage() {
     return true;
   });
 
-  // Financial MIS Totals
+  // Financial MIS Totals (Filtered by current billing cycle)
   const unrecordedRoomsCount = Math.max(0, roomsWithContractCount - recordedRoomsCount);
-  const totalBilledAmount = bills.filter(b => b.status !== 'Draft' && b.status !== 'Cancelled').reduce((sum, b) => sum + Number(b.total_amount ?? b.amount ?? 0), 0);
-  const totalPaidAmount = bills.reduce((sum, b) => sum + Number(b.paid_total ?? (b.status === 'Paid' ? (b.total_amount ?? b.amount) : 0)), 0);
-  const totalOutstandingAmount = unpaidBills.reduce((sum, b) => sum + Number(b.outstanding ?? b.total_amount ?? b.amount ?? 0), 0);
+  const cycleBills = currentCycle ? bills.filter((b) => b.billing_cycle === currentCycle) : bills;
+  const cycleUnpaidBills = currentCycle ? unpaidBills.filter((b) => b.billing_cycle === currentCycle) : unpaidBills;
+  const totalBilledAmount = cycleBills.filter(b => b.status !== 'Draft' && b.status !== 'Cancelled').reduce((sum, b) => sum + Number(b.total_amount ?? b.amount ?? 0), 0);
+  const totalPaidAmount = cycleBills.reduce((sum, b) => sum + Number(b.paid_total ?? (b.status === 'Paid' ? (b.total_amount ?? b.amount) : 0)), 0);
+  const totalOutstandingAmount = cycleUnpaidBills.reduce((sum, b) => sum + Number(b.outstanding ?? b.total_amount ?? b.amount ?? 0), 0);
   const collectionRate = totalBilledAmount > 0 ? ((totalPaidAmount / totalBilledAmount) * 100).toFixed(1) : '100.0';
 
   const formatBaht = (n?: number | null) => (n ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

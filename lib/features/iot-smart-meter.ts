@@ -168,7 +168,7 @@ export function createInitialSmartMeterFleet(): SmartMeterRoomNode[] {
       nodeMode: 'REAL_IOT_HYBRID',
       loadProfile: 'GAMER_PC',
       prevKwh: 367.5,
-      usedKwh: 0.0,
+      usedKwh: 168.58,
       waterPrev: 42,
       waterUsed: 4,
       acOn: false,
@@ -510,7 +510,10 @@ export function createInitialSmartMeterFleet(): SmartMeterRoomNode[] {
       pcLoadOn: cfg.pcLoadOn,
       faultOverload: false,
     };
-    const elec = computeInstantElectricalMetrics('ON', appliances, cfg.loadProfile);
+    const isRealIotNode = cfg.nodeMode === 'REAL_IOT_HYBRID';
+    const elec = isRealIotNode
+      ? { voltage: 0, current: 0, activePowerWatt: 0, powerFactor: 0, frequencyHz: 50.0 }
+      : computeInstantElectricalMetrics('ON', appliances, cfg.loadProfile);
     const currentMeterKwh = Number((cfg.prevKwh + cfg.usedKwh).toFixed(2));
 
     return {

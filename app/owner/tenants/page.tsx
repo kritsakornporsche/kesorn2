@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 
@@ -69,6 +70,24 @@ export default function TenantsManagement() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-8 lg:p-10 space-y-8">
+            {/* Unified Banner */}
+      <div className="bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-teal-500/10 border border-blue-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">💡</span>
+          <div>
+            <div className="font-black text-sm text-slate-800">ระบบใหม่: รวมผังห้องและทะเบียนผู้เช่าเข้าด้วยกันแล้ว</div>
+            <div className="text-xs text-slate-600">สามารถดูสถานะห้อง พร้อมข้อมูลผู้เช่า วันหมดสัญญา และรับ Walk-in ได้ครบจบในหน้าเดียว</div>
+          </div>
+        </div>
+        <Link
+          href="/owner/rooms?view=table"
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black rounded-xl shadow-xs transition-all flex items-center gap-1.5 shrink-0"
+        >
+          <span>🚪 ไปที่ผังห้องและทะเบียนผู้เช่า</span>
+          <span>→</span>
+        </Link>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
         <div>

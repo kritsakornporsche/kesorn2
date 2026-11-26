@@ -15,7 +15,7 @@ const STAFF_ROLES = new Set(['owner', 'manager', 'keeper', 'admin', 'platform_ad
 const SIGNABLE = new Set(['pendingownersignature', 'pendingcontract', 'pendingfirstbill']);
 // Contracts that hold a room: a new booking or walk-in for that room is refused while one exists
 // MoveOutPending: set by the move-out flow before commit 12; such contracts keep their room until the owner closes them
-export const ROOM_HOLDING_STATUSES = ['BookingRequested', 'BookingApproved', 'PendingOwnerSignature', 'PendingContract', 'PendingFirstBill', 'Active', 'MoveOutPending'];
+export const ROOM_HOLDING_STATUSES = ['BookingApproved', 'PendingOwnerSignature', 'PendingContract', 'PendingFirstBill', 'Active', 'MoveOutPending'];
 
 export type ContractRefusal = 'room_not_found' | 'room_unavailable' | 'room_has_active_contract' | 'staff_account' | 'not_active'
   | 'no_account' | 'not_found' | 'invalid_status' | 'deposit_mismatch' | 'deposit_reason_required' | 'has_open_contract';
@@ -239,7 +239,7 @@ function partyColumns(p: Party | null | undefined): (string | null)[] {
 
 /** createContract inside a transaction the caller has started (refusals throw Refused). */
 export async function createContractTx(client: Client, input: CreateContractInput) {
-  const room = (await client.query('SELECT id, room_number, status, dorm_id, deposit_amount FROM rooms WHERE id = ? FOR UPDATE', [input.roomId])).rows[0];
+  const room = (await client.query('SELECT id, room_number, status, dorm_id, deposit_amount, booking_fee FROM rooms WHERE id = ? FOR UPDATE', [input.roomId])).rows[0];
   if (!room) refuse('room_not_found');
   const roomStatus = String(room.status || '').toLowerCase();
   if (input.requireRoomFree) {
@@ -268,7 +268,7 @@ export async function createContractTx(client: Client, input: CreateContractInpu
   if (outside) {
     if (!isActive || input.parentContractId || !String(outside.reason || '').trim() || !(deposit > 0)) refuse('deposit_reason_required');
   } else if (!input.parentContractId) {
-    const expected = isActive ? depositFor(room) : bookingFeeFor(room.room_number);
+    const expected = isActive ? depositFor(room) : bookingFeeFor(room);
     if (Math.round(deposit * 100) !== Math.round(expected * 100)) refuse('deposit_mismatch', expected);
   }
   const dormId = room.dorm_id || 1;
@@ -298,7 +298,9 @@ export async function createContractTx(client: Client, input: CreateContractInpu
       ...partyColumns(input.party)]
   )).rows.insertId;
 
-  await client.query('UPDATE rooms SET status = ? WHERE id = ?', [isActive ? 'Occupied' : 'Reserved', room.id]);
+  if (input.status !== 'BookingRequested') {
+    await client.query('UPDATE rooms SET status = ? WHERE id = ?', [isActive ? 'Occupied' : 'Reserved', room.id]);
+  }
   return { contractId: Number(contractId), tenantId, userId, createdUser, roomNumber: String(room.room_number), dormId };
 }
 

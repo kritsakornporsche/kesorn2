@@ -121,8 +121,10 @@ export default function OwnerReportsPage() {
   const [report, setReport] = useState<OwnerReport | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [reconciling, setReconciling] = useState(false);
+  const [reconcileToast, setReconcileToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  useEffect(() => {
+  const fetchReport = () => {
     setLoading(true);
     setError('');
     fetch(`/api/owner/reports?month=${month}`)
@@ -133,7 +135,34 @@ export default function OwnerReportsPage() {
       })
       .catch(() => setError('โหลดรายงานไม่สำเร็จ'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchReport();
   }, [month]);
+
+  const handleReconcile = async () => {
+    setReconciling(true);
+    try {
+      const res = await fetch('/api/owner/accounting/reconcile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dormId: 1 }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setReconcileToast({ message: data.message, type: 'success' });
+        fetchReport();
+      } else {
+        setReconcileToast({ message: data.message || 'กระทบยอดไม่สำเร็จ', type: 'error' });
+      }
+    } catch (err: any) {
+      setReconcileToast({ message: 'เกิดข้อผิดพลาด: ' + err.message, type: 'error' });
+    } finally {
+      setReconciling(false);
+      setTimeout(() => setReconcileToast(null), 4000);
+    }
+  };
 
   const money = report?.money;
 
@@ -145,6 +174,15 @@ export default function OwnerReportsPage() {
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">สรุปรายเดือนจากบัญชีรายรับ-จ่าย · {longMonth(month)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleReconcile}
+            disabled={reconciling}
+            className="px-4 py-2 bg-secondary hover:bg-secondary/80 text-foreground font-bold text-xs rounded-xl border border-border transition-all flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+            title="ตรวจสอบและซิงก์ยอดบิลที่ชำระแล้วเข้าสู่ระบบบัญชีอัตโนมัติ"
+          >
+            <span>🔄</span>
+            <span>{reconciling ? 'กำลังกระทบยอด...' : 'กระทบยอดบิล (Reconcile)'}</span>
+          </button>
           <label className="text-xs text-muted-foreground flex items-center gap-2">
             เดือน
             <input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)}
@@ -155,6 +193,16 @@ export default function OwnerReportsPage() {
           </a>
         </div>
       </div>
+
+      {/* Reconcile Toast */}
+      {reconcileToast && (
+        <div className={`p-4 rounded-xl border flex items-center gap-2.5 text-xs font-bold transition-all ${
+          reconcileToast.type === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-300 text-rose-800'
+        }`}>
+          <span>{reconcileToast.type === 'success' ? '✅' : '⚠️'}</span>
+          <span>{reconcileToast.message}</span>
+        </div>
+      )}
 
       {error && <p className="p-4 rounded-xl border border-red-500/40 text-red-400 text-sm">{error}</p>}
       {loading && !report && <p className="text-sm text-muted-foreground">กำลังโหลด...</p>}

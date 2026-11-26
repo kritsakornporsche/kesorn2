@@ -86,29 +86,24 @@ export default function OwnerNavbar({ onToggleMobileMenu, role }: OwnerNavbarPro
 
   return (
     <header className="h-16 bg-card text-card-foreground border-b border-border flex items-center justify-between px-3 sm:px-6 shrink-0 z-40 sticky top-0 shadow-sm backdrop-blur-md">
-      {/* 1. Left side: Brand Logo & Title (Mobile & Desktop) */}
-      <div className="flex items-center gap-2 shrink-0">
-        <Link
-          href="/owner"
-          className="flex items-center gap-2 sm:gap-3 hover:opacity-90 transition-opacity cursor-pointer group"
-          title={isManager ? 'แดชบอร์ดผู้จัดการหอพัก' : 'แดชบอร์ดเจ้าของหอพัก'}
-        >
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-primary text-white flex items-center justify-center shadow-md shrink-0 group-hover:scale-105 transition-transform text-lg">
+      {/* 1. Left side: Mobile Brand & Desktop Context */}
+      <div className="flex items-center gap-3 shrink-0">
+        {/* Mobile View: Logo */}
+        <div className="flex lg:hidden items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-sm shadow-xs font-bold">
             🏢
           </div>
-          <div className="hidden md:block">
-            <h2 className="font-black text-foreground tracking-tight text-sm sm:text-base group-hover:text-primary transition-colors leading-none">
-              หอพักเกษร 2
-            </h2>
-            <div className="flex items-center gap-1.5 leading-none mt-1">
-              <span className="text-[9px] font-black text-primary uppercase tracking-[0.15em]">
-                {isManager ? 'Manager Portal' : 'Owner Portal'}
-              </span>
-              <span className="hidden sm:inline text-muted-foreground text-[9px]">•</span>
-              <span className="hidden sm:inline text-[9px] text-muted-foreground">ระบบจัดการหอพัก</span>
-            </div>
-          </div>
-        </Link>
+          <span className="font-black text-sm text-foreground">เกษร 2</span>
+        </div>
+
+        {/* Desktop View: Dorm Badge */}
+        <div className="hidden lg:flex items-center gap-2 text-xs font-semibold">
+          <span className="px-2.5 py-1 rounded-xl bg-secondary/80 text-foreground text-xs font-bold border border-border shadow-2xs">
+            🏢 {dormName || 'หอพักเกษร 2'}
+          </span>
+          <span className="text-muted-foreground/60">•</span>
+          <span className="text-xs text-muted-foreground">ระบบจัดการหอพัก</span>
+        </div>
       </div>
 
       {/* 2. Center: Spacer */}

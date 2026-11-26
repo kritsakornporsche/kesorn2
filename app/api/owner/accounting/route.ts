@@ -25,7 +25,7 @@ export async function GET(req: Request) {
       SELECT a.*, ${isTest} AS is_test_room FROM accounting_transactions a
       WHERE a.dorm_id = ?
       ORDER BY a.transaction_date DESC, a.created_at DESC
-      LIMIT 100
+      LIMIT 1000
     `, [dormId]);
     // Before deposits were recorded as a liability, they were booked as Income/Deposit and refunds as Expense
     const transactions = rows.map((t: any) => ({

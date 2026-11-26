@@ -15,6 +15,7 @@ import { PAPER_CONFIRM_TEXT, signedPaperText, type SignedPaper } from '@/lib/sig
 import ContractDataModal from '@/components/ContractDataModal';
 import ContractInspectionCombinedModal from '@/components/ContractInspectionCombinedModal';
 import ThaiDatePicker from '@/components/ThaiDatePicker';
+import { thaiDate, ymdTh, detectLeaseMonths } from '@/lib/thai-date';
 import type { BookingSteps } from '@/lib/booking-steps';
 import { useConfirm } from '@/components/ConfirmModalProvider';
 
@@ -661,16 +662,16 @@ export default function OwnerBookingsPage() {
             return (
               <div
                 key={item.contract_id}
-                className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-5 transition-all hover:border-slate-300"
+                className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 transition-all hover:border-slate-300"
               >
                 {/* Card Top Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-xl">
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-lg shrink-0">
                       🚪
                     </div>
                     <div>
-                      <h3 className="text-lg font-black text-slate-900">
+                      <h3 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
                         ห้อง {item.room_number}<TestRoomBadge roomNumber={item.room_number} />{' '}
                         <span className="text-xs font-normal text-slate-500">({roomTypeLabel(item.room_type)} • ชั้น {item.floor || 1})</span>
                       </h3>
@@ -680,280 +681,300 @@ export default function OwnerBookingsPage() {
                     </div>
                   </div>
 
-                  {/* Step badge (commit 28-4) */}
+                  {/* Step badge */}
                   <div>{s && <StepBadge steps={s} />}</div>
                 </div>
 
-                {/* Card Body (3 Sub-cards Layout) */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Box 1: Guest Info */}
-                  <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">ข้อมูลผู้จอง</p>
-                    <p className="text-sm font-black text-slate-900">{item.guest_name || 'ไม่ระบุชื่อ'}</p>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-700 font-mono">📞 {item.guest_phone || '-'}</span>
-                      {item.guest_phone && (
-                        <a
-                          href={`tel:${item.guest_phone}`}
-                          className="px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-bold transition-colors border border-emerald-200"
-                        >
-                          โทรออก
-                        </a>
+                {/* Card Body: 2 Columns Layout (Left: Tenant & Stay Context, Right: Financials & Actions) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+                  {/* Left Column: Tenant, Contact & Stay Context (lg:col-span-7) */}
+                  <div className="lg:col-span-7 space-y-3">
+                    {/* Tenant Info & Contact */}
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                          <span>👤</span>
+                          <span>{item.guest_name || 'ไม่ระบุชื่อ'}</span>
+                        </span>
+                        {item.guest_phone && (
+                          <div className="flex items-center gap-1.5 ml-1">
+                            <span className="text-xs text-slate-600 font-mono">📞 {item.guest_phone}</span>
+                            <a
+                              href={`tel:${item.guest_phone}`}
+                              className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-md text-[10px] font-bold transition-colors border border-emerald-200"
+                            >
+                              โทร
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                      {item.guest_email && (
+                        <p className="text-xs text-slate-500 truncate flex items-center gap-1">
+                          <span>✉️</span>
+                          <span>{item.guest_email}</span>
+                        </p>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 truncate">✉️ {item.guest_email || '-'}</p>
-                  </div>
 
-                  {/* Box 2: Financial & Contract */}
-                  <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">ข้อมูลสัญญาที่แขกกรอก</p>
+                    {/* Stay Context & Dates Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/80 font-bold">
+                        <span>📅</span>
+                        <span>เริ่มอยู่: {thaiDate(ymdTh(item.start_date), true) || (item.start_date ? new Date(item.start_date).toLocaleDateString('th-TH') : '-')}</span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200/80 font-bold">
+                        <span>⏳</span>
+                        <span>
+                          สัญญา {item.start_date && item.end_date ? `${detectLeaseMonths(ymdTh(item.start_date), ymdTh(item.end_date))} เดือน` : '-'}
+                          {item.end_date ? ` (ถึง ${thaiDate(ymdTh(item.end_date), true) || new Date(item.end_date).toLocaleDateString('th-TH')})` : ''}
+                        </span>
+                      </span>
+
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-bold">
+                        <span>👥</span>
+                        <span>{item.occupants || 1} คน</span>
+                      </span>
+                    </div>
+
+                    {/* Secondary Inspection/PDF Links */}
+                    <div className="flex items-center gap-2 pt-1 flex-wrap">
                       <button
+                        type="button"
                         onClick={() => setPreviewContractModal(item)}
-                        className="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1 border border-blue-200"
+                        className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 border border-blue-200"
                       >
                         <span>🔍</span>
                         <span>ดูข้อมูลสัญญา</span>
                       </button>
-                    </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-slate-500">ค่าจอง (ส่วนหนึ่งของเงินประกัน):</span>
-                      <span className="font-mono font-black text-emerald-700">฿{Number(item.booking_fee || 0).toLocaleString('th-TH')}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-xs">
-                      <span className="text-slate-500">ค่าเช่ารายเดือน:</span>
-                      <span className="font-mono font-black text-slate-900">฿{Number(item.monthly_rent || 0).toLocaleString('th-TH')} /ด.</span>
-                    </div>
-                    {item.move_in && (
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="text-slate-500">เงินประกันรวม:</span>
-                        <span className="font-mono font-black text-slate-900">฿{Number(item.move_in.deposit).toLocaleString('th-TH')}</span>
-                      </div>
-                    )}
-                    <div className="pt-1 flex items-center gap-2">
                       <a
                         href={`/contract-print/${item.contract_id}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="w-full py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold rounded-lg border border-rose-200 transition-all flex items-center justify-center gap-1.5"
+                        className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 border border-rose-200"
                       >
-                        <span>🖨</span>
+                        <span>🖨️</span>
                         <span>พิมพ์สัญญา (PDF)</span>
                       </a>
                     </div>
                   </div>
 
-                  {/* Box 3: Slip Evidence */}
-                  <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-2">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">สลิปโอนค่าจอง (฿{Number(item.booking_fee || 0).toLocaleString('th-TH')})</p>
-                    {item.slip_url ? (
-                      <div className="space-y-2">
-                        <button
-                          onClick={() => setPreviewSlipUrl(item.slip_url)}
-                          className="w-full py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-xs transition-all flex items-center justify-center gap-2"
-                        >
-                          <span>🖼️</span>
-                          <span>ดูภาพสลิปค่าจอง</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-400 italic py-2">ไม่มีสลิปแนบ</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Steps 1–7: what is done, what is now, who does it (commit 28-4) */}
-                {s && (
-                  <div className="space-y-2">
-                    <StepChecklist steps={s} tone="theme" />
-                    <NextStepLine steps={s} tone="theme" />
-                  </div>
-                )}
-
-                {/* Footer: one main button for the step, the rest under "เพิ่มเติม" */}
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {step === 1 && (
-                      <>
-                        <button onClick={() => runAction('approve', item)} disabled={actingId === item.contract_id} className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white`}>✓ อนุมัติคำขอจอง</button>
-                        <button onClick={() => runAction('reject', item)} disabled={actingId === item.contract_id} className="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-xs rounded-xl disabled:opacity-50">✕ ปฏิเสธ</button>
-                      </>
-                    )}
-                    {step === 2 && (
-                      <span className="text-xs text-sky-700 font-bold">
-                        รอผู้จองชำระค่าจอง ฿{Number(item.booking_fee || 0).toLocaleString('th-TH')} · เหลือเวลาประมาณ {Math.ceil(Number(item.seconds_to_pay || 0) / 60)} นาที
-                      </span>
-                    )}
-                    {step === 3 && (() => {
-                      const isPendingAck = item.inspection_status === 'pending_ack';
-                      const sub1Done = Boolean(
-                        item.inspection_status === 'acknowledged' ||
-                        item.paper_uploaded ||
-                        item.steps?.canIssueMoveIn
-                      );
-                      const isReadyForBill = Boolean(item.steps?.canIssueMoveIn || item.paper_uploaded || sub1Done);
-
-                      return (
-                        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-                          {/* 1. ตรวจรับ & ข้อมูลสัญญา */}
-                          <button
-                            type="button"
-                            onClick={() => setCombinedModal({ id: item.contract_id })}
-                            className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-2 border shadow-xs ${
-                              sub1Done
-                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 hover:border-emerald-400'
-                                : isPendingAck
-                                ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
-                                : 'bg-violet-600 text-white border-violet-600 hover:bg-violet-500 shadow-sm hover:scale-105 active:scale-95'
-                            }`}
-                          >
-                            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
-                              sub1Done
-                                ? 'bg-emerald-600 text-white'
-                                : isPendingAck
-                                ? 'bg-amber-500 text-white'
-                                : 'bg-white/20 text-white'
-                            }`}>
-                              {sub1Done ? '✓' : '1'}
-                            </span>
-                            <span>
-                              {sub1Done
-                                ? '1. ตรวจรับแล้ว'
-                                : isPendingAck
-                                ? '1. รอผู้เช่ารับทราบ'
-                                : '1. ตรวจรับ & ยืนยันสัญญา'}
-                            </span>
-                          </button>
-
-                          {/* Arrow connector */}
-                          <span className="text-slate-300 font-black text-xs select-none hidden sm:inline">➔</span>
-
-                          {/* 2. พิมพ์สัญญา PDF */}
-                          <a
-                            href={`/contract-print/${item.contract_id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-4 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-black text-xs rounded-xl border border-slate-200 transition-all flex items-center gap-2 hover:border-slate-300 shadow-xs"
-                          >
-                            <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-black">
-                              2
-                            </span>
-                            <span>🖨 พิมพ์สัญญา (PDF)</span>
-                          </a>
-
-                          {/* Arrow connector */}
-                          <span className="text-slate-300 font-black text-xs select-none hidden sm:inline">➔</span>
-
-                          {/* 3. ลงนาม & ออกบิลแรกเข้า */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCombinedSignIssueBooking(item);
-                              setPaperFile(null);
-                              setPaperBlobUrl(null);
-                              setPaperFileName('');
-                              setPaperError(null);
-                              setPaperSignedDate(todayBangkok);
-                              setInitialMeterReading('');
-                              setMeterSourceMode('iot');
-                              setIotData(null);
-                              setMeterPhoto(null);
-                              setMeterPhotoError(null);
-                              fetchIotMeterReading(item.room_number);
-                            }}
-                            className={`px-5 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-2 border shadow-xs ${
-                              isReadyForBill
-                                ? 'bg-primary text-white border-primary hover:bg-primary/90 shadow-md hover:scale-105 active:scale-95'
-                                : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 hover:text-slate-800'
-                            }`}
-                          >
-                            <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
-                              isReadyForBill ? 'bg-white text-primary' : 'bg-slate-300 text-slate-700'
-                            }`}>
-                              3
-                            </span>
-                            <span>
-                              {isReadyForBill ? '👉 ' : ''}
-                              {item.paper_uploaded ? '📝 บันทึกมิเตอร์ & ออกบิลแรกเข้า' : '📝 ลงนาม & ออกบิลแรกเข้า'}
-                            </span>
-                          </button>
-                        </div>
-                      );
-                    })()}
-                    {step === 4 && (
-                      <span className="text-xs text-blue-700 font-bold">
-                        {item.move_in_bill_paid ? 'ชำระบิลค่าแรกเข้าแล้ว' : `รอผู้จองชำระค่าแรกเข้า ฿${Number(item.first_bill_amount || 0).toLocaleString('th-TH')}${item.first_bill_due_date ? ` ภายใน ${new Date(item.first_bill_due_date).toLocaleDateString('th-TH')}` : ''}`}
-                      </span>
-                    )}
-                    {s?.phase === 'active' && (
-                      <span className="px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-xl">✓ สัญญามีผล (ลูกหอปัจจุบัน)</span>
-                    )}
-                    {s?.phase === 'closed' && (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-3.5 py-2 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl">
-                          {item.booking_status === 'Rejected' ? 'ปฏิเสธแล้ว' : item.booking_status === 'Expired' ? 'หมดเวลา' : 'ยกเลิกแล้ว'}{item.cancel_reason ? ` · ${item.cancel_reason}` : ''}
+                  {/* Right Column: Financials & Context Actions (lg:col-span-5) */}
+                  <div className="lg:col-span-5 bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
+                    {/* Financial Summary */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-baseline text-xs">
+                        <span className="text-slate-500 font-medium">ค่าจอง:</span>
+                        <span className="font-mono font-black text-emerald-700 text-sm">
+                          ฿{Number(item.booking_fee || 0).toLocaleString('th-TH')}
                         </span>
+                      </div>
+                      <div className="flex justify-between items-baseline text-xs text-slate-600">
+                        <span className="text-slate-500 font-medium">ค่าเช่า / ประกัน:</span>
+                        <span className="font-mono text-[11px] font-bold">
+                          ฿{Number(item.monthly_rent || 0).toLocaleString('th-TH')}/ด.
+                          {item.move_in ? ` · ประกัน ฿${Number(item.move_in.deposit).toLocaleString('th-TH')}` : ''}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Slip preview button (only if slip exists and not in step 1) */}
+                    {item.slip_url && step !== 1 && (
+                      <div className="pt-1 border-t border-slate-200/60">
                         <button
                           type="button"
-                          onClick={() => runAction('retroactive_approve', item)}
-                          disabled={actingId === item.contract_id}
-                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          onClick={() => setPreviewSlipUrl(item.slip_url)}
+                          className="w-full py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-all flex items-center justify-center gap-1.5"
                         >
-                          <span>🔄</span>
-                          <span>อนุมัติย้อนหลัง (รับเงินโอนแล้ว)</span>
+                          <span>🖼️</span>
+                          <span>ดูภาพสลิปค่าจอง (฿{Number(item.booking_fee || 0).toLocaleString('th-TH')})</span>
                         </button>
                       </div>
                     )}
-                    {s?.phase === 'legacy' && (
-                      <span className="px-4 py-2 bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl">สัญญาแบบเดิม — จัดการด้วยมือ</span>
-                    )}
-                    {item.move_in_overdue_partial && (
-                      <span className="px-3 py-1.5 bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold rounded-xl">เลยกำหนด — จ่ายบางส่วน กรุณาจัดการด้วยมือ</span>
-                    )}
-                  </div>
 
-                  {/* Everything else (commit 28-4) */}
-                  <details className="relative">
-                    <summary className="list-none cursor-pointer px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-xs">เพิ่มเติม ▾</summary>
-                    <div className="absolute right-0 z-20 mt-2 w-64 p-2 bg-white border border-slate-200 rounded-2xl shadow-xl space-y-1">
-                      <button onClick={() => setPreviewContractModal(item)} className={menuItem}>🔍 ข้อมูลที่ผู้จองกรอก</button>
-                      <a href={`/contract-print/${item.contract_id}`} target="_blank" rel="noreferrer" className={`block ${menuItem}`}>🖨 พิมพ์สัญญา (PDF)</a>
-                      {paidStage && step !== 3 && !item.legacy && (
-                        <button onClick={() => setCombinedModal({ id: item.contract_id, tab: 'contract' })} className={menuItem}>📝 ข้อมูลสัญญา / ประวัติการแก้</button>
-                      )}
-                      {(paidStage || item.booking_status === 'Active') && !item.legacy && (
-                        <button onClick={() => setCombinedModal({ id: item.contract_id, tab: 'inspection' })} className={menuItem}>🔍 ผลตรวจห้อง</button>
-                      )}
-                      {item.contract_file_url && (
-                        <a href={item.contract_file_url} target="_blank" rel="noreferrer" className={`block ${menuItem}`}>
-                          📄 สัญญาที่ลงนาม{item.paper_signed_date ? ` (${new Date(item.paper_signed_date).toLocaleDateString('th-TH')})` : ''}
-                        </a>
-                      )}
-                      {paidStage && item.paper_uploaded && step !== 4 && !item.legacy && (
-                        <button onClick={() => { setPaperBooking(item); setPaperFile(null); setPaperBlobUrl(null); setPaperFileName(''); setPaperError(null); setPaperSignedDate(''); }} className={menuItem}>📤 อัปโหลดสัญญาที่ลงนามใหม่</button>
-                      )}
-                      {s?.order === 'old' && !item.paper_uploaded && (
-                        <button onClick={() => { setPaperBooking(item); setPaperFile(null); setPaperBlobUrl(null); setPaperFileName(''); setPaperError(null); setPaperSignedDate(''); }} className={menuItem}>📤 อัปโหลดสัญญาที่ลงนาม</button>
-                      )}
-                      {item.first_bill_id && (
-                        <button onClick={() => setPreviewBillModal(item)} className={menuItem}>🧾 ดูบิลค่าแรกเข้า</button>
-                      )}
-                      {item.start_meter_photo_url && (
-                        <button onClick={() => setPreviewMeterProofUrl(item.start_meter_photo_url || null)} className={menuItem}>⚡ ดูภาพถ่ายมิเตอร์เริ่มต้น</button>
-                      )}
-                      {item.start_meter_event_note && !item.start_meter_photo_url && (
-                        <div className="px-3 py-1.5 text-[10px] text-sky-800 bg-sky-50 rounded-lg border border-sky-200 leading-tight">
-                          ⚡ {item.start_meter_event_note}
+                    {/* Action Buttons for the Step */}
+                    <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {step === 1 && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => runAction('approve', item)}
+                              disabled={actingId === item.contract_id}
+                              className={`${btn} bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer`}
+                            >
+                              ✓ อนุมัติคำขอจอง
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => runAction('reject', item)}
+                              disabled={actingId === item.contract_id}
+                              className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black text-xs rounded-xl disabled:opacity-50 cursor-pointer"
+                            >
+                              ✕ ปฏิเสธ
+                            </button>
+                          </>
+                        )}
+
+                        {step === 2 && (
+                          <span className="text-xs text-sky-700 font-bold">
+                            ⏱️ รอผู้จองชำระค่าจอง · เหลือ ~{Math.ceil(Number(item.seconds_to_pay || 0) / 60)} นาที
+                          </span>
+                        )}
+
+                        {step === 3 && (() => {
+                          const isPendingAck = item.inspection_status === 'pending_ack';
+                          const sub1Done = Boolean(
+                            item.inspection_status === 'acknowledged' ||
+                            item.paper_uploaded ||
+                            item.steps?.canIssueMoveIn
+                          );
+                          const isReadyForBill = Boolean(item.steps?.canIssueMoveIn || item.paper_uploaded || sub1Done);
+
+                          return (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => setCombinedModal({ id: item.contract_id })}
+                                className={`px-3 py-2 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 border shadow-2xs ${
+                                  sub1Done
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                    : isPendingAck
+                                    ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                                    : 'bg-violet-600 text-white border-violet-600 hover:bg-violet-500 shadow-xs hover:scale-105 active:scale-95'
+                                }`}
+                              >
+                                <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black ${
+                                  sub1Done ? 'bg-emerald-600 text-white' : isPendingAck ? 'bg-amber-500 text-white' : 'bg-white/20 text-white'
+                                }`}>
+                                  {sub1Done ? '✓' : '1'}
+                                </span>
+                                <span>
+                                  {sub1Done ? 'ตรวจรับแล้ว' : isPendingAck ? 'รอรับทราบ' : 'ตรวจรับ & สัญญา'}
+                                </span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCombinedSignIssueBooking(item);
+                                  setPaperFile(null);
+                                  setPaperBlobUrl(null);
+                                  setPaperFileName('');
+                                  setPaperError(null);
+                                  setPaperSignedDate(todayBangkok);
+                                  setInitialMeterReading('');
+                                  setMeterSourceMode('iot');
+                                  setIotData(null);
+                                  setMeterPhoto(null);
+                                  setMeterPhotoError(null);
+                                  fetchIotMeterReading(item.room_number);
+                                }}
+                                className={`px-3.5 py-2 rounded-xl font-black text-xs transition-all flex items-center gap-1.5 border shadow-2xs ${
+                                  isReadyForBill
+                                    ? 'bg-primary text-white border-primary hover:bg-primary/90 shadow-xs hover:scale-105 active:scale-95'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 hover:text-slate-800'
+                                }`}
+                              >
+                                <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black ${
+                                  isReadyForBill ? 'bg-white text-primary' : 'bg-slate-300 text-slate-700'
+                                }`}>
+                                  2
+                                </span>
+                                <span>{item.paper_uploaded ? 'บันทึกมิเตอร์ & ออกบิล' : 'ลงนาม & ออกบิล'}</span>
+                              </button>
+                            </div>
+                          );
+                        })()}
+
+                        {step === 4 && (
+                          <span className="text-xs text-blue-700 font-bold">
+                            {item.move_in_bill_paid ? '✓ ชำระบิลค่าแรกเข้าแล้ว' : `รอชำระค่าแรกเข้า ฿${Number(item.first_bill_amount || 0).toLocaleString('th-TH')}`}
+                          </span>
+                        )}
+
+                        {s?.phase === 'active' && (
+                          <span className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-xl">
+                            ✓ สัญญามีผล
+                          </span>
+                        )}
+
+                        {s?.phase === 'closed' && (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg">
+                              {item.booking_status === 'Rejected' ? 'ปฏิเสธแล้ว' : item.booking_status === 'Expired' ? 'หมดเวลา' : 'ยกเลิกแล้ว'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => runAction('retroactive_approve', item)}
+                              disabled={actingId === item.contract_id}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs shadow-2xs transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            >
+                              <span>🔄</span>
+                              <span>อนุมัติย้อนหลัง</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {s?.phase === 'legacy' && (
+                          <span className="px-3 py-1.5 bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl">
+                            สัญญาเดิม
+                          </span>
+                        )}
+
+                        {item.move_in_overdue_partial && (
+                          <span className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold rounded-lg">
+                            เลยกำหนด (จ่ายบางส่วน)
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Dropdown Menu for More Actions */}
+                      <details className="relative">
+                        <summary className="list-none cursor-pointer px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs">
+                          เพิ่มเติม ▾
+                        </summary>
+                        <div className="absolute right-0 z-20 mt-2 w-60 p-2 bg-white border border-slate-200 rounded-2xl shadow-xl space-y-1">
+                          <button onClick={() => setPreviewContractModal(item)} className={menuItem}>🔍 ข้อมูลที่ผู้จองกรอก</button>
+                          <a href={`/contract-print/${item.contract_id}`} target="_blank" rel="noreferrer" className={`block ${menuItem}`}>🖨 พิมพ์สัญญา (PDF)</a>
+                          {paidStage && step !== 3 && !item.legacy && (
+                            <button onClick={() => setCombinedModal({ id: item.contract_id, tab: 'contract' })} className={menuItem}>📝 ข้อมูลสัญญา / ประวัติการแก้</button>
+                          )}
+                          {(paidStage || item.booking_status === 'Active') && !item.legacy && (
+                            <button onClick={() => setCombinedModal({ id: item.contract_id, tab: 'inspection' })} className={menuItem}>🔍 ผลตรวจห้อง</button>
+                          )}
+                          {item.contract_file_url && (
+                            <a href={item.contract_file_url} target="_blank" rel="noreferrer" className={`block ${menuItem}`}>
+                              📄 สัญญาที่ลงนาม{item.paper_signed_date ? ` (${new Date(item.paper_signed_date).toLocaleDateString('th-TH')})` : ''}
+                            </a>
+                          )}
+                          {paidStage && item.paper_uploaded && step !== 4 && !item.legacy && (
+                            <button onClick={() => { setPaperBooking(item); setPaperFile(null); setPaperBlobUrl(null); setPaperFileName(''); setPaperError(null); setPaperSignedDate(''); }} className={menuItem}>📤 อัปโหลดสัญญาที่ลงนามใหม่</button>
+                          )}
+                          {s?.order === 'old' && !item.paper_uploaded && (
+                            <button onClick={() => { setPaperBooking(item); setPaperFile(null); setPaperBlobUrl(null); setPaperFileName(''); setPaperError(null); setPaperSignedDate(''); }} className={menuItem}>📤 อัปโหลดสัญญาที่ลงนาม</button>
+                          )}
+                          {item.first_bill_id && (
+                            <button onClick={() => setPreviewBillModal(item)} className={menuItem}>🧾 ดูบิลค่าแรกเข้า</button>
+                          )}
+                          {item.start_meter_photo_url && (
+                            <button onClick={() => setPreviewMeterProofUrl(item.start_meter_photo_url || null)} className={menuItem}>⚡ ดูภาพถ่ายมิเตอร์เริ่มต้น</button>
+                          )}
+                          {item.start_meter_event_note && !item.start_meter_photo_url && (
+                            <div className="px-3 py-1.5 text-[10px] text-sky-800 bg-sky-50 rounded-lg border border-sky-200 leading-tight">
+                              ⚡ {item.start_meter_event_note}
+                            </div>
+                          )}
+                          {item.no_show_allowed && !item.legacy && (
+                            <button onClick={() => runAction('cancel', item)} disabled={actingId === item.contract_id} className={`${menuItem} text-rose-600`}>ไม่มาตามนัด (ริบค่าจอง)</button>
+                          )}
+                          {s?.phase === 'closed' && (
+                            <button onClick={() => runAction('retroactive_approve', item)} disabled={actingId === item.contract_id} className={`${menuItem} text-emerald-700`}>🔄 อนุมัติย้อนหลัง (รับเงินแล้ว)</button>
+                          )}
                         </div>
-                      )}
-                      {item.no_show_allowed && !item.legacy && (
-                        <button onClick={() => runAction('cancel', item)} disabled={actingId === item.contract_id} className={`${menuItem} text-rose-600`}>ไม่มาตามนัด (ริบค่าจอง)</button>
-                      )}
-                      {s?.phase === 'closed' && (
-                        <button onClick={() => runAction('retroactive_approve', item)} disabled={actingId === item.contract_id} className={`${menuItem} text-emerald-700`}>🔄 อนุมัติย้อนหลัง (รับเงินแล้ว)</button>
-                      )}
+                      </details>
                     </div>
-                  </details>
+                  </div>
                 </div>
               </div>
             );
@@ -1096,8 +1117,20 @@ export default function OwnerBookingsPage() {
                     <span className="text-emerald-700 font-bold font-mono">฿{Number(previewContractModal.booking_fee || 0).toLocaleString('th-TH')} / ฿{Number(previewContractModal.move_in?.deposit || 0).toLocaleString('th-TH')}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">จำนวนผู้พัก:</span>
+                    <span className="text-slate-900 font-bold">{previewContractModal.occupants || 1} คน</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">วันเริ่มเข้าอยู่:</span>
+                    <span className="text-emerald-700 font-bold">{thaiDate(ymdTh(previewContractModal.start_date), true) || (previewContractModal.start_date ? new Date(previewContractModal.start_date).toLocaleDateString('th-TH') : '-')}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">วันสิ้นสุดสัญญา:</span>
+                    <span className="text-slate-900 font-bold">{thaiDate(ymdTh(previewContractModal.end_date), true) || (previewContractModal.end_date ? new Date(previewContractModal.end_date).toLocaleDateString('th-TH') : '-')}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
                     <span className="text-slate-500">ระยะเวลาสัญญา:</span>
-                    <span className="text-slate-900 font-bold">{new Date(previewContractModal.start_date).toLocaleDateString('th-TH')} — {new Date(previewContractModal.end_date).toLocaleDateString('th-TH')}</span>
+                    <span className="text-indigo-700 font-black font-mono">{previewContractModal.start_date && previewContractModal.end_date ? `${detectLeaseMonths(ymdTh(previewContractModal.start_date), ymdTh(previewContractModal.end_date))} เดือน` : '-'}</span>
                   </div>
                 </div>
               </div>

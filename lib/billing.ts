@@ -287,8 +287,14 @@ export function daysPastDue(dueDate: Date | string, asOf: Date | string | number
 }
 
 /** Booking fee (it becomes part of the deposit). Set by the server, never taken from the client. */
-export function bookingFeeFor(roomNumber?: string | null): number {
-  return demoPricing(roomNumber) ? DEMO_BOOKING_FEE : BOOKING_FEE;
+export function bookingFeeFor(room?: { room_number?: string | null; booking_fee?: number | string | null } | string | null): number {
+  const roomNumber = typeof room === 'string' ? room : room?.room_number;
+  if (demoPricing(roomNumber)) return DEMO_BOOKING_FEE;
+  if (typeof room === 'object' && room !== null && room.booking_fee !== undefined && room.booking_fee !== null) {
+    const n = Number(room.booking_fee);
+    if (!Number.isNaN(n) && n >= 0) return n;
+  }
+  return BOOKING_FEE;
 }
 
 /** Total deposit held for a room (the booking fee is part of it). */
@@ -316,7 +322,7 @@ export function capCheck(rent: number, deposit: number): { ok: true } | { ok: fa
  * (not pro-rated) plus the rest of the deposit. Monthly utility rates are included for estimates.
  */
 export async function moveInCosts(sql: any, roomNumber: string) {
-  const rows = await sql`SELECT room_number, price, deposit_amount FROM rooms WHERE room_number = ${roomNumber} LIMIT 1`;
+  const rows = await sql`SELECT room_number, price, deposit_amount, booking_fee FROM rooms WHERE room_number = ${roomNumber} LIMIT 1`;
   const room = rows[0];
   if (!room) return null;
   const rates = ratesForRoom(await getRates(sql), room.room_number);
@@ -328,10 +334,10 @@ export async function moveInCosts(sql: any, roomNumber: string) {
 }
 
 /** Amounts of moveInCosts for a room row already read (the move-in bill is issued from these). */
-export function moveInAmounts(room: { room_number?: string | null; price?: number | string | null; deposit_amount?: number | string | null }) {
+export function moveInAmounts(room: { room_number?: string | null; price?: number | string | null; deposit_amount?: number | string | null; booking_fee?: number | string | null }) {
   const rent = round2(Number(room.price || 0));
   const deposit = depositFor(room);
-  const bookingFee = bookingFeeFor(room.room_number);
+  const bookingFee = bookingFeeFor(room);
   const depositAtMoveIn = round2(Math.max(0, deposit - bookingFee));
   return { rent, deposit, bookingFee, depositAtMoveIn, dueAtMoveIn: round2(rent + depositAtMoveIn) };
 }

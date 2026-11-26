@@ -106,9 +106,9 @@ export default function RoomMeterDetailPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const fetchRoomData = async () => {
+  const fetchRoomData = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [historyRes, iotRes] = await Promise.all([
         fetch(`/api/owner/meters/summary?roomId=${roomId}`),
         fetch('/api/features/iot-meter').catch(() => null),
@@ -147,9 +147,9 @@ export default function RoomMeterDetailPage() {
       }
     } catch (e) {
       console.error('Fetch room detail error:', e);
-      showToast('ไม่สามารถโหลดข้อมูลห้องพักได้', 'error');
+      if (!silent) showToast('ไม่สามารถโหลดข้อมูลห้องพักได้', 'error');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -158,53 +158,15 @@ export default function RoomMeterDetailPage() {
       router.push('/signin?callbackUrl=/owner/meters');
       return;
     }
-    if (roomId) fetchRoomData();
-  }, [roomId, authStatus, router]);
-
-  // Toggle Relay ON/OFF
-  const handleToggleRelay = async () => {
-    if (!room || !iotData) return;
-    const nextState = iotData.relayState === 'ON' ? 'OFF' : 'ON';
-    setActionLoading(true);
-    try {
-      const res = await fetch('/api/features/iot-meter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'set_relay',
-          roomNumber: room.room_number,
-          targetState: nextState,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showToast(`⚡ ห้อง ${room.room_number}: สั่ง${nextState === 'ON' ? 'จ่ายไฟ' : 'ตัดไฟ'} เรียบร้อยแล้ว`, 'success');
-        setIotData((prev) => (prev ? { ...prev, relayState: nextState } : null));
-        // Add log entry
-        setLogs((prev) => [
-          {
-            id: 'CMD-' + Date.now(),
-            timestamp: new Date().toISOString(),
-            roomNumber: room.room_number,
-            source: 'OWNER_COMMAND',
-            voltage: iotData.voltage,
-            current: nextState === 'OFF' ? 0 : iotData.current,
-            powerWatt: nextState === 'OFF' ? 0 : iotData.activePowerWatt,
-            energyKwh: iotData.currentMeterKwh,
-            relayState: nextState,
-            note: `เจ้าของหอสลับสวิตช์เป็น ${nextState}`,
-          },
-          ...prev,
-        ]);
-      } else {
-        showToast(data.message || 'สั่งสลับ Relay ไม่สำเร็จ', 'error');
-      }
-    } catch (err: any) {
-      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
-    } finally {
-      setActionLoading(false);
+    if (roomId) {
+      fetchRoomData(false);
+      // Real-time polling every 3 seconds to keep telemetry & online/offline live
+      const interval = setInterval(() => {
+        fetchRoomData(true);
+      }, 3000);
+      return () => clearInterval(interval);
     }
-  };
+  }, [roomId, authStatus, router]);
 
   // Force Read ESP32
   const handleForceRead = async () => {
@@ -378,7 +340,7 @@ export default function RoomMeterDetailPage() {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">กำลังไฟปัจจุบัน</span>
               <p className="text-2xl font-black text-amber-700 font-mono mt-1">
-                {iotData?.activePowerWatt ?? 0} <span className="text-xs font-bold text-slate-500">W</span>
+                {isOnline ? (iotData?.activePowerWatt ?? 0) : 0} <span className="text-xs font-bold text-slate-500">W</span>
               </p>
               <span className="text-[10px] text-slate-400 mt-0.5 block">Active Power</span>
             </div>
@@ -386,17 +348,17 @@ export default function RoomMeterDetailPage() {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">แรงดันไฟฟ้า</span>
               <p className="text-2xl font-black text-slate-900 font-mono mt-1">
-                {iotData?.voltage ? iotData.voltage.toFixed(1) : 220.0} <span className="text-xs font-bold text-slate-500">V</span>
+                {isOnline ? (iotData?.voltage ? iotData.voltage.toFixed(1) : '220.0') : '0.0'} <span className="text-xs font-bold text-slate-500">V</span>
               </p>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">50 Hz Normal</span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block">{isOnline ? '50 Hz Normal' : 'Offline'}</span>
             </div>
 
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">กระแสไฟฟ้า</span>
               <p className="text-2xl font-black text-slate-900 font-mono mt-1">
-                {iotData?.current ? iotData.current.toFixed(2) : 0.00} <span className="text-xs font-bold text-slate-500">A</span>
+                {isOnline ? (iotData?.current ? iotData.current.toFixed(2) : '0.00') : '0.00'} <span className="text-xs font-bold text-slate-500">A</span>
               </p>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">PF: {iotData?.powerFactor || 0.95}</span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block">{isOnline ? `PF: ${iotData?.powerFactor || 0.95}` : 'Disconnected'}</span>
             </div>
 
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
@@ -406,39 +368,6 @@ export default function RoomMeterDetailPage() {
               </p>
               <span className="text-[10px] text-slate-400 mt-0.5 block">kWh รวม</span>
             </div>
-          </div>
-
-          {/* Relay Control Action Bar */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold ${
-                iotData?.relayState === 'ON' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-              }`}>
-                {iotData?.relayState === 'ON' ? '⚡' : '🔌'}
-              </div>
-              <div>
-                <p className="text-xs font-black text-slate-900">
-                  สวิตช์ Relay ควบคุมการจ่ายไฟห้องพัก
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  สถานะปัจจุบัน: <strong className={iotData?.relayState === 'ON' ? 'text-emerald-700' : 'text-rose-700'}>
-                    {iotData?.relayState === 'ON' ? '🟢 จ่ายไฟปกติ (Relay Closed)' : '🔴 ตัดไฟแล้ว (Relay Open)'}
-                  </strong>
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleToggleRelay}
-              disabled={actionLoading}
-              className={`px-5 py-2.5 rounded-xl font-black text-xs transition-all shadow-xs cursor-pointer disabled:opacity-50 ${
-                iotData?.relayState === 'ON'
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white'
-              }`}
-            >
-              {actionLoading ? 'กำลังสลับ...' : iotData?.relayState === 'ON' ? '🔌 สั่งตัดไฟห้องนี้' : '⚡ สั่งเปิดไฟห้องนี้'}
-            </button>
           </div>
         </div>
 

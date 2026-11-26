@@ -38,6 +38,9 @@ export async function POST(req: NextRequest) {
       if (!st.ok) return NextResponse.json({ success: false, message: `ห้อง ${room?.room_number ?? '-'}: ${st.message}`, field: 'status' }, { status: 400 });
       if (!room?.room_number || room.price === undefined) continue;
       const deposit = room.deposit_amount !== undefined && room.deposit_amount !== null && room.deposit_amount !== '' ? parseFloat(room.deposit_amount) : 3000;
+      const fee = room.booking_fee !== undefined && room.booking_fee !== null && room.booking_fee !== '' ? parseFloat(room.booking_fee) : 1000;
+      if (fee < 0) return NextResponse.json({ success: false, message: `ห้อง ${room.room_number}: ค่าจองต้องไม่น้อยกว่า 0 บาท` }, { status: 400 });
+      if (fee > deposit) return NextResponse.json({ success: false, message: `ห้อง ${room.room_number}: ค่าจองต้องไม่เกินเงินประกันสัญญา` }, { status: 400 });
       const cap = capCheck(Number(room.price), depositFor({ room_number: room.room_number, deposit_amount: deposit }));
       if (!cap.ok) {
         return NextResponse.json({ success: false, message: `ห้อง ${room.room_number}: ${cap.message}` }, { status: 400 });
@@ -50,7 +53,7 @@ export async function POST(req: NextRequest) {
     const errors: string[] = [];
 
     for (const room of rooms) {
-      const { room_number, room_type, price, status, floor, image_url, deposit_amount, amenities } = room;
+      const { room_number, room_type, price, status, floor, image_url, deposit_amount, booking_fee, amenities } = room;
 
       if (!room_number || !room_type || price === undefined) {
         skippedCount++;
@@ -66,6 +69,7 @@ export async function POST(req: NextRequest) {
       }
 
       const deposit = deposit_amount !== undefined && deposit_amount !== null && deposit_amount !== '' ? parseFloat(deposit_amount) : 3000;
+      const fee = booking_fee !== undefined && booking_fee !== null && booking_fee !== '' ? parseFloat(booking_fee) : 1000;
 
       let amenitiesStr: string | null = null;
       if (amenities) {
@@ -73,8 +77,8 @@ export async function POST(req: NextRequest) {
       }
 
       await sql`
-        INSERT INTO rooms (room_number, room_type, price, status, floor, image_url, dorm_id, deposit_amount, amenities)
-        VALUES (${room_number}, ${room_type}, ${price}, ${status || 'Available'}, ${floor || 1}, ${image_url || null}, ${targetDormId}, ${deposit}, ${amenitiesStr})
+        INSERT INTO rooms (room_number, room_type, price, status, floor, image_url, dorm_id, deposit_amount, booking_fee, amenities)
+        VALUES (${room_number}, ${room_type}, ${price}, ${status || 'Available'}, ${floor || 1}, ${image_url || null}, ${targetDormId}, ${deposit}, ${fee}, ${amenitiesStr})
       `;
       createdCount++;
     }

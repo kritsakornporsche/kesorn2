@@ -18,6 +18,7 @@ interface WalkInModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  initialRoomId?: number | string | null;
 }
 
 interface Room {
@@ -32,7 +33,7 @@ interface Room {
   move_out_request_id?: number | null;
 }
 
-export default function WalkInTenantModal({ isOpen, onClose, onSuccess }: WalkInModalProps) {
+export default function WalkInTenantModal({ isOpen, onClose, onSuccess, initialRoomId }: WalkInModalProps) {
   const { alert } = useConfirm();
   const [step, setStep] = useState(1); // 1: Info, 2: Payment & SlipOK, 3: Completed
   const [rooms, setRooms] = useState<Room[]>([]);

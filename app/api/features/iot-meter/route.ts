@@ -49,7 +49,7 @@ let telemetryLogs: Esp32TelemetryLog[] = [
 
 let latestPipelineResult: AutoBillingPipelineResult | null = null;
 let room101HardwareBaseKwh = 367.50;
-let room101LatestRawPzemKwh = 0.0;
+let room101LatestRawPzemKwh = 168.58;
 
 function buildFleetSummary(rooms: SmartMeterRoomNode[]) {
   const totalLoadWatt = rooms.reduce((sum, r) => sum + r.activePowerWatt, 0);
@@ -92,8 +92,8 @@ function evaluateFleetLiveness(rooms: SmartMeterRoomNode[]): SmartMeterRoomNode[
     }
 
     const lastPkt = r.esp32Meta.lastHardwarePacketAt;
-    // Increased timeout from 12s to 35s to prevent intermittent offline flip due to TLS/PZEM read latency
-    const isOnline = Boolean(lastPkt && now - new Date(lastPkt).getTime() < 35000);
+    // Timeout set to 20s (approx 6 missed telemetry packets at 3s interval) to quickly detect disconnect
+    const isOnline = Boolean(lastPkt && now - new Date(lastPkt).getTime() < 20000);
     const pzemSt = !isOnline
       ? ('DISCONNECTED' as const)
       : r.esp32Meta.pzemStatus === 'CONNECTED'
@@ -102,6 +102,14 @@ function evaluateFleetLiveness(rooms: SmartMeterRoomNode[]): SmartMeterRoomNode[
 
     return {
       ...r,
+      ...(isOnline
+        ? {}
+        : {
+            activePowerWatt: 0,
+            current: 0,
+            voltage: 0,
+            powerFactor: 0,
+          }),
       esp32Meta: {
         ...r.esp32Meta,
         isHardwareConnected: isOnline,

@@ -12,6 +12,7 @@ import { itemsForRoomType } from '@/lib/room-items';
 import { isTestRoom } from '@/lib/test-rooms';
 import TestRoomBadge from '@/components/TestRoomBadge';
 import ThaiDatePicker from '@/components/ThaiDatePicker';
+import WalkInTenantModal from '@/app/components/WalkInTenantModal';
 import { thaiDate, ymdTh } from '@/lib/thai-date';
 import { useConfirm } from '@/components/ConfirmModalProvider';
 import { NUMBER_INPUT_PROPS } from '@/lib/number-input';
@@ -25,9 +26,21 @@ interface Room {
   floor: number;
   image_url?: string | null;
   deposit_amount?: number;
+  booking_fee?: number;
   amenities?: string | null;
   ready_to_occupy_date?: string | null;
   move_out_date?: string | null;
+  move_out_status?: string | null;
+  display_status?: string;
+  tenant_id?: number | null;
+  tenant_name?: string | null;
+  tenant_phone?: string | null;
+  tenant_email?: string | null;
+  tenant_status?: string | null;
+  contract_id?: number | null;
+  contract_start_date?: string | null;
+  contract_end_date?: string | null;
+  contract_deposit?: number | null;
 }
 
 export default function RoomsManagement() {
@@ -36,8 +49,10 @@ export default function RoomsManagement() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
-  const [batchLoading, setBatchLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [isWalkInOpen, setIsWalkInOpen] = useState(false);
+  const [walkInRoomId, setWalkInRoomId] = useState<number | null>(null);
+  const [selectedTenantRoom, setSelectedTenantRoom] = useState<Room | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -45,21 +60,6 @@ export default function RoomsManagement() {
 
   // Input state for adding custom items in rooms
   const [newSingleItem, setNewSingleItem] = useState('');
-  const [newBatchItem, setNewBatchItem] = useState('');
-
-  // Batch Form State
-  const [batchForm, setBatchForm] = useState({
-    prefix: 'A',
-    floor: 1,
-    startRoom: 1,
-    endRoom: 10,
-    pattern: 'prefix_floor_num', // 'prefix_floor_num' (A101), 'prefix_num' (A1), 'prefix_floor_dash' (A1-01)
-    room_type: 'Standard',
-    price: 4500,
-    deposit_amount: 3000,
-    status: 'Available',
-    amenities: itemsForRoomType('Standard').map((it) => it.name) as string[],
-  });
 
   // Updated Form State to handle multiple images, custom items and fee configuration
   const [formData, setFormData] = useState({
@@ -67,6 +67,7 @@ export default function RoomsManagement() {
     room_type: 'Standard',
     price: 4500,
     deposit_amount: 3000,
+    booking_fee: 1000,
     floor: 1,
     status: 'Available',
     images: [] as string[],
@@ -83,8 +84,15 @@ export default function RoomsManagement() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const NO_RIGHT = 'ไม่มีสิทธิ์แก้ไข หรือหมดเวลาเข้าระบบ กรุณาเข้าสู่ระบบใหม่';
   const [billingRates, setBillingRates] = useState<{ waterPerPerson: number; commonFee: number } | null>(null);
-  useEffect(() => {
+    useEffect(() => {
     fetch('/api/rates').then((res) => res.json()).then((json) => { if (json.success) setBillingRates(json.data); }).catch(() => {});
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const v = params.get('view');
+      if (v === 'table' || v === 'cards') {
+        setViewMode(v);
+      }
+    }
   }, []);
 
   const fetchRooms = async (dormId: number = 1) => {
@@ -135,108 +143,25 @@ export default function RoomsManagement() {
     }
   }, [authStatus, session, router]);
 
-  const getGeneratedRoomNumbers = () => {
-    const list: string[] = [];
-    const start = Math.min(batchForm.startRoom, batchForm.endRoom);
-    const end = Math.max(batchForm.startRoom, batchForm.endRoom);
-
-    if (isNaN(start) || isNaN(end) || end - start > 200) return list;
-
-    for (let i = start; i <= end; i++) {
-      const numStr = i.toString();
-      let roomNum = '';
-      if (batchForm.pattern === 'prefix_floor_num') {
-        const formattedNum = numStr.padStart(2, '0');
-        roomNum = `${batchForm.prefix}${batchForm.floor}${formattedNum}`;
-      } else if (batchForm.pattern === 'prefix_floor_dash') {
-        const formattedNum = numStr.padStart(2, '0');
-        roomNum = `${batchForm.prefix}${batchForm.floor}-${formattedNum}`;
-      } else {
-        roomNum = `${batchForm.prefix}${numStr}`;
-      }
-      list.push(roomNum);
-    }
-    return list;
-  };
-
   // commit 24 / 28a: number fields cannot go negative — "-" "e" "+" cannot be typed (lib/number-input); save stays disabled as a guard
   const formNegative = !!badRoomNumber(formData);
-  const batchNegative = [batchForm.floor, batchForm.startRoom, batchForm.endRoom, batchForm.price, batchForm.deposit_amount].some(isNegative);
-
-  const handleBatchSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (batchNegative) return;
-    if (batchForm.deposit_amount + batchForm.price > batchForm.price * 3) {
-      await alert({
-        title: 'เงินประกันเกินกำหนด',
-        description: `เงินประกันรวมค่าเช่าล่วงหน้าต้องไม่เกิน 3 เท่าของค่าเช่า (สูงสุด ฿${(batchForm.price * 2).toLocaleString()}) ตามประกาศ สคบ.`,
-        variant: 'warning',
-      });
-      return;
-    }
-    const roomNumbers = getGeneratedRoomNumbers();
-    if (roomNumbers.length === 0) {
-      await alert({
-        title: 'ข้อมูลไม่ถูกต้อง',
-        description: 'กรุณาระบุช่วงเลขห้องให้ถูกต้อง',
-        variant: 'warning',
-      });
-      return;
-    }
-
-    setBatchLoading(true);
-    try {
-      const roomsToCreate = roomNumbers.map(num => ({
-        room_number: num,
-        room_type: batchForm.room_type,
-        price: batchForm.price,
-        deposit_amount: batchForm.deposit_amount,
-        floor: batchForm.floor,
-        status: batchForm.status,
-        dorm_id: ownerDormId,
-        amenities: JSON.stringify(batchForm.amenities)
-      }));
-
-      const res = await fetch('/api/rooms/batch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rooms: roomsToCreate, dorm_id: ownerDormId }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await alert({
-          title: 'เพิ่มห้องพักสำเร็จ',
-          description: data.message || `เพิ่มห้องพักสำเร็จ ${data.createdCount} ห้อง`,
-          variant: 'success',
-        });
-        setIsBatchModalOpen(false);
-        if (ownerDormId) fetchRooms(ownerDormId);
-      } else {
-        await alert({
-          title: 'เกิดข้อผิดพลาด',
-          description: data.message,
-          variant: 'danger',
-        });
-      }
-    } catch (err: any) {
-      console.error(err);
-      await alert({
-        title: 'เกิดข้อผิดพลาด',
-        description: 'เกิดข้อผิดพลาดในการสร้างห้องพัก',
-        variant: 'danger',
-      });
-    } finally {
-      setBatchLoading(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting || isCompressing || formNegative) return;
     const depNum = Number(formData.deposit_amount) || 0;
     const priceNum = Number(formData.price) || 0;
+    const feeNum = Number(formData.booking_fee) || 0;
     if (depNum + priceNum > priceNum * 3) {
       setFormError(`เงินประกันรวมค่าเช่าล่วงหน้าต้องไม่เกิน 3 เท่าของค่าเช่า (สูงสุด ฿${(priceNum * 2).toLocaleString()})`);
+      return;
+    }
+    if (feeNum > depNum) {
+      setFormError(`ค่าจองห้องพักต้องไม่เกินเงินประกันสัญญา (สูงสุด ฿${depNum.toLocaleString()})`);
+      return;
+    }
+    if (feeNum < 0) {
+      setFormError('ค่าจองห้องพักต้องไม่น้อยกว่า 0 บาท');
       return;
     }
     setFormError(null);
@@ -249,6 +174,7 @@ export default function RoomsManagement() {
       ...formData,
       price: priceNum,
       deposit_amount: depNum,
+      booking_fee: feeNum,
       floor: Number(formData.floor) || 1,
       image_url: JSON.stringify(formData.images),
       amenities: JSON.stringify(formData.amenities),
@@ -277,6 +203,7 @@ export default function RoomsManagement() {
           room_type: 'Standard', 
           price: 4500, 
           deposit_amount: 3000, 
+          booking_fee: 1000,
           floor: 1, 
           status: 'Available', 
           images: [],
@@ -333,31 +260,15 @@ export default function RoomsManagement() {
       room_type: room.room_type,
       price: room.price,
       deposit_amount: room.deposit_amount !== undefined ? Number(room.deposit_amount) : 3000,
+      booking_fee: room.booking_fee !== undefined ? Number(room.booking_fee) : 1000,
       floor: room.floor,
       status: room.status,
       images: parsedImages,
       amenities: parsedAmenities,
-      ready_to_occupy_date: room.ready_to_occupy_date ? String(room.ready_to_occupy_date).slice(0, 10) : '',
+      ready_to_occupy_date: ymdTh(room.ready_to_occupy_date),
     });
     setFormError(null);
     setIsModalOpen(true);
-  };
-
-  const handleDelete = async (id: number) => {
-    const ok = await confirm({
-      title: 'ยืนยันการลบห้องพัก?',
-      description: 'ห้องพักที่ลบจะไม่สามารถกู้คืนได้ และต้องไม่มีสัญญาเช่าหรือบิลที่ค้างอยู่',
-      confirmText: 'ลบห้องพัก',
-      cancelText: 'ยกเลิก',
-      variant: 'danger',
-    });
-    if (!ok) return;
-    try {
-      await fetch(`/api/rooms/${id}`, { method: 'DELETE' });
-      if (ownerDormId) fetchRooms(ownerDormId);
-    } catch (err) {
-      console.error(err);
-    }
   };
 
   const compressImage = (file: File, maxDim = 1280, quality = 0.8): Promise<string> => {
@@ -456,13 +367,25 @@ export default function RoomsManagement() {
 
   const filteredRooms = rooms
     .filter(room => {
-      const matchesSearch = room.room_number.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                            room.room_type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            roomTypeLabel(room.room_type).includes(searchQuery.trim());
-      const matchesFilter = filterStatus === 'All' || room.status === filterStatus;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch = !q || 
+                            room.room_number.toLowerCase().includes(q) || 
+                            room.room_type.toLowerCase().includes(q) ||
+                            roomTypeLabel(room.room_type).toLowerCase().includes(q) ||
+                            (room.tenant_name && room.tenant_name.toLowerCase().includes(q)) ||
+                            (room.tenant_phone && room.tenant_phone.includes(q)) ||
+                            (room.tenant_email && room.tenant_email.toLowerCase().includes(q));
+      const matchesFilter = filterStatus === 'All' || 
+                            room.status === filterStatus ||
+                            (filterStatus === 'Occupied' && (room.status === 'Occupied' || room.status === 'มีผู้เช่า')) ||
+                            (filterStatus === 'Booked' && (room.status === 'Booked' || room.status === 'ติดจอง'));
       return matchesSearch && matchesFilter;
     })
     .sort((a, b) => {
+      const aIsTest = isTestRoom(a.room_number);
+      const bIsTest = isTestRoom(b.room_number);
+      if (aIsTest && !bIsTest) return -1;
+      if (!aIsTest && bIsTest) return 1;
       if (a.floor !== b.floor) return a.floor - b.floor;
       return a.room_number.localeCompare(b.room_number, undefined, { numeric: true });
     });
@@ -478,113 +401,127 @@ export default function RoomsManagement() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background text-foreground scroll-smooth custom-scrollbar">
-      {/* Header - Sticky with Backdrop Blur */}
-      <header className="sticky top-0 bg-card/90 backdrop-blur-xl border-b border-border flex items-center justify-between px-6 sm:px-10 py-4 shrink-0 z-20 shadow-sm transition-all duration-300">
-        <div className="flex flex-col">
+      {/* Page Header (Clean & Seamless - In-Page Content Header) */}
+      <div className="px-6 sm:px-10 pt-6 pb-2 flex items-center justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-6 bg-primary rounded-full" />
-            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">จัดการห้องพัก</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">ผังห้องและทะเบียนผู้เช่า</h1>
           </div>
-          <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em] ml-3.5 mt-0.5 opacity-80">
-            SmartDom Asset & Unit Management
-          </p>
+          {/* View Mode Toggle: Cards vs Table */}
+          <div className="flex items-center bg-secondary/80 p-1 rounded-2xl border border-border">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'cards' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>🗺️</span>
+              <span className="hidden sm:inline">ผังห้อง</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                viewMode === 'table' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span>📋</span>
+              <span className="hidden sm:inline">ทะเบียนผู้เช่า</span>
+            </button>
+          </div>
         </div>
         
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="relative group">
-            <input 
-              type="text" 
-              placeholder="ค้นหาเลขห้อง หรือ ประเภท..." 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-11 pr-5 py-2.5 sm:py-3 bg-secondary/80 border border-border rounded-2xl text-xs sm:text-sm font-bold text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:bg-card transition-all outline-none w-48 sm:w-64 group-hover:w-64 sm:group-hover:w-80 duration-500 shadow-sm"
-            />
-            <svg className="w-4 h-4 sm:w-5 sm:h-5 absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-          </div>
-
-          {canEdit ? (<>
-          <button 
-            onClick={() => setIsBatchModalOpen(true)}
-            className="px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-xl flex items-center gap-2 transition-all duration-300 group bg-emerald-600 text-white hover:bg-emerald-500 shadow-lg hover:brightness-110 active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <div className="p-1 bg-black/20 rounded-lg group-hover:scale-110 transition-transform">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-            </div>
-            <span className="hidden sm:inline">เพิ่มหลายห้อง</span>
-            <span className="sm:hidden">เพิ่มชุด</span>
-          </button>
-
-          <button 
-            onClick={() => { 
-              setEditingRoom(null); 
-              setFormData({ 
-                room_number: '', 
-                room_type: 'Standard', 
-                price: 4500, 
-                deposit_amount: 3000,
-                floor: 1, 
-                status: 'Available', 
-                images: [],
-                amenities: [],
-                ready_to_occupy_date: ''
-              });
-              setFormError(null);
-              setIsModalOpen(true);
-            }}
-            className="px-4 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-xl flex items-center gap-2 transition-all duration-300 group bg-primary text-white shadow-lg hover:brightness-110 active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <div className="p-1 bg-card/20 rounded-lg group-hover:rotate-90 transition-transform duration-500">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" /></svg>
-            </div>
-            <span>เพิ่มห้องพัก</span>
-          </button>
-          </>) : (
-          <span className="px-3 py-2 rounded-2xl bg-secondary text-muted-foreground text-xs font-bold whitespace-nowrap">ผู้จัดการดูข้อมูลห้องได้อย่างเดียว</span>
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+          {canEdit && (
+            <button 
+              type="button"
+              onClick={() => {
+                setWalkInRoomId(null);
+                setIsWalkInOpen(true);
+              }}
+              className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-black text-xs shadow-xs flex items-center gap-1.5 transition-all duration-300 bg-emerald-600 text-white hover:bg-emerald-500 active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              <span>🚶</span>
+              <span className="hidden sm:inline">+ รับ Walk-in</span>
+              <span className="sm:hidden">Walk-in</span>
+            </button>
           )}
         </div>
-      </header>
+      </div>
 
-      {/* Hero Stats */}
-      <div className="px-6 sm:px-10 py-5 sm:py-6 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 bg-gradient-to-b from-white/40 to-transparent">
+      {/* Hero Stats (Compact) */}
+      <div className="px-6 sm:px-10 py-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
         {[
-          { label: 'ยูนิตทั้งหมด', val: stats.total, color: 'bg-primary', icon: '🏢' },
-          { label: 'ห้องว่าง', val: stats.available, color: 'bg-emerald-500', icon: '✨' },
-          { label: 'มีผู้เช่าแล้ว', val: stats.occupied, color: 'bg-blue-500', icon: '🔑' },
-          { label: 'รอตรวจสภาพ', val: stats.maintenance, color: 'bg-amber-500', icon: '🛠️' },
+          { label: 'ยูนิตทั้งหมด', val: stats.total, color: 'bg-primary/10 text-primary border-primary/20', icon: '🏢' },
+          { label: 'ห้องว่าง', val: stats.available, color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20', icon: '✨' },
+          { label: 'มีผู้เช่าแล้ว', val: stats.occupied, color: 'bg-blue-500/10 text-blue-600 border-blue-500/20', icon: '🔑' },
+          { label: 'รอตรวจสภาพ', val: stats.maintenance, color: 'bg-amber-500/10 text-amber-600 border-amber-500/20', icon: '🛠️' },
         ].map((s, i) => (
-          <div key={i} className="bg-card p-4 sm:p-5 rounded-3xl border border-border shadow-sm flex items-center gap-4 sm:gap-5 hover:border-primary transition-colors group">
-            <div className={`w-12 h-12 sm:w-14 sm:h-14 ${s.color} rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shadow-lg shadow-black/5 group-hover:scale-110 transition-transform duration-500 shrink-0`}>
+          <div key={i} className="bg-card px-3.5 py-2.5 rounded-2xl border border-border shadow-2xs flex items-center gap-2.5 hover:border-primary/40 transition-colors">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 border ${s.color}`}>
               {s.icon}
             </div>
-            <div>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{s.label}</p>
-              <h3 className="text-xl sm:text-2xl font-black text-foreground">{s.val}</h3>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">{s.label}</p>
+              <h3 className="text-base sm:text-lg font-black text-foreground leading-none mt-0.5">{s.val}</h3>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Filter Section */}
-      <div className="px-6 sm:px-10 mb-4 flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex bg-white/5 p-1 rounded-2xl border border-border">
-          {['All', 'Available', 'Occupied', 'Maintenance'].map((s) => (
-            <button
-              key={s}
-              onClick={() => setFilterStatus(s)}
-              className={`px-4 sm:px-6 py-2 rounded-xl text-xs font-black transition-all ${
-                filterStatus === s 
-                ? 'bg-card text-white shadow-sm ring-1 ring-[#DCD3C6]' 
-                : 'text-white/50 hover:text-white/80'
-              }`}
-            >
-              {s === 'All' ? 'ทั้งหมด' : s === 'Available' ? 'ว่าง' : s === 'Occupied' ? 'มีผู้เช่า' : 'ปิดซ่อม'}
-            </button>
-          ))}
+      {/* Filter & Search Section */}
+      <div className="px-6 sm:px-10 mb-4 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3 flex-wrap flex-1 min-w-[280px]">
+          {/* Status Filter Tabs */}
+          <div className="flex bg-secondary/60 p-1 rounded-2xl border border-border">
+            {[
+              { id: 'All', label: 'ทั้งหมด' },
+              { id: 'Available', label: 'ว่าง' },
+              { id: 'Occupied', label: 'มีผู้เช่า' },
+              { id: 'Booked', label: 'ติดจอง' },
+              { id: 'Maintenance', label: 'ปิดซ่อม' },
+            ].map((s) => (
+              <button
+                key={s.id}
+                onClick={() => setFilterStatus(s.id)}
+                className={`px-3 sm:px-4 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  filterStatus === s.id 
+                  ? 'bg-card text-foreground shadow-xs' 
+                  : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search Box right after filter tabs */}
+          <div className="relative flex-1 max-w-xs min-w-[200px]">
+            <input 
+              type="text" 
+              placeholder="ค้นหาเลขห้อง, ชื่อ, เบอร์โทร..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-7 py-1.5 bg-card border border-border rounded-xl text-xs font-bold text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:border-primary transition-all outline-none shadow-2xs"
+            />
+            <svg className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs font-bold cursor-pointer"
+                title="ล้างการค้นหา"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
+
         <div className="flex items-center gap-3">
           <p className="text-xs font-bold text-muted-foreground">
             แสดง <span className="text-foreground font-black">{filteredRooms.length}</span> จาก <span className="text-foreground font-black">{rooms.length}</span> ห้อง
@@ -592,7 +529,7 @@ export default function RoomsManagement() {
         </div>
       </div>
 
-      {/* Room Grid */}
+      {/* Room & Tenant Display (Cards vs Table) */}
       <div className="px-6 sm:px-10 pb-16">
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
@@ -605,12 +542,142 @@ export default function RoomsManagement() {
             ))}
           </div>
         ) : filteredRooms.length === 0 ? (
-          <div className="flex flex-col items-center justify-center text-center py-20">
-            <div className="w-24 h-24 bg-white/5 rounded-full flex items-center justify-center text-4xl mb-6">🔍</div>
-            <h3 className="text-xl font-black text-foreground mb-2 text-balance">ไม่พบข้อมูลห้องพักที่คุณต้องการ</h3>
-            <p className="text-muted-foreground text-sm font-medium">ลองเปลี่ยนเงื่อนไขการค้นหา หรือเพิ่มห้องพักใหม่ในระบบ</p>
+          <div className="flex flex-col items-center justify-center text-center py-20 bg-card rounded-3xl border border-border p-8">
+            <div className="w-20 h-20 bg-secondary/80 rounded-full flex items-center justify-center text-3xl mb-4">🔍</div>
+            <h3 className="text-lg font-black text-foreground mb-1">ไม่พบข้อมูลห้องพักหรือผู้เช่าที่คุณค้นหา</h3>
+            <p className="text-muted-foreground text-xs font-medium">ลองเปลี่ยนคำค้นหา หรือรีเซ็ตตัวกรองสถานะห้อง</p>
+          </div>
+        ) : viewMode === 'table' ? (
+          /* Table View: Comprehensive Directory Table */
+          <div className="bg-card rounded-3xl overflow-hidden border border-border shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse min-w-[850px]">
+                <thead className="bg-secondary/40 border-b border-border">
+                  <tr>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">ห้อง</th>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">สถานะ</th>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">ผู้เช่าปัจจุบัน</th>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">เบอร์โทรศัพท์</th>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">สัญญา / วันพร้อมอยู่</th>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground">ค่าเช่า</th>
+                    <th className="px-5 py-3.5 text-[10px] font-black uppercase tracking-wider text-muted-foreground text-right">การจัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {filteredRooms.map((room) => (
+                    <tr key={room.id} className="hover:bg-secondary/20 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-black text-primary text-base">ห้อง {room.room_number}</span>
+                          <TestRoomBadge roomNumber={room.room_number} />
+                          <span className="text-[11px] text-muted-foreground">({roomTypeLabel(room.room_type)} · ชั้น {room.floor})</span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase border ${
+                          room.status === 'Available' ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' :
+                          room.status === 'Occupied' || room.status === 'มีผู้เช่า' ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' :
+                          'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                        }`}>
+                          {room.status === 'มีผู้เช่า' ? 'มีผู้เช่า' : statusText('room', room.status)}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {room.tenant_name ? (
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                              {room.tenant_name.charAt(0)}
+                            </div>
+                            <div>
+                              <p className="font-bold text-foreground text-xs leading-tight">{room.tenant_name}</p>
+                              <p className="text-[10px] text-muted-foreground truncate max-w-[150px]">{room.tenant_email || '-'}</p>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground text-xs italic">ว่าง (ยังไม่มีผู้เช่า)</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs font-mono text-foreground">
+                        {room.tenant_phone ? (
+                          <div className="flex items-center gap-1.5">
+                            <span>{room.tenant_phone}</span>
+                            <a
+                              href={`tel:${room.tenant_phone}`}
+                              className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold transition-colors"
+                            >
+                              โทร
+                            </a>
+                          </div>
+                        ) : '-'}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs">
+                        {room.contract_end_date ? (
+                          <div className="space-y-0.5">
+                            <p className="text-slate-900 font-bold">{thaiDate(String(room.contract_end_date).slice(0, 10))}</p>
+                            <p className="text-[10px] text-muted-foreground">
+                              (เริ่ม {room.contract_start_date ? thaiDate(String(room.contract_start_date).slice(0, 10)) : '-'})
+                            </p>
+                          </div>
+                        ) : room.ready_to_occupy_date ? (
+                          <span className="text-emerald-600 font-bold text-xs">📅 พร้อมอยู่: {thaiDate(room.ready_to_occupy_date)}</span>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">-</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono font-bold text-foreground text-xs">
+                        ฿{Number(room.price).toLocaleString()}
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {room.status === 'Available' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWalkInRoomId(room.id);
+                                setIsWalkInOpen(true);
+                              }}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold transition-all shadow-2xs cursor-pointer"
+                            >
+                              🚶 รับ Walk-in
+                            </button>
+                          )}
+                          {room.tenant_email && (
+                            <a
+                              href={`/owner/chat?user=${room.tenant_email}`}
+                              className="px-2.5 py-1 bg-secondary hover:bg-secondary/80 text-foreground rounded-lg text-[10px] font-bold border border-border transition-colors"
+                            >
+                              💬 แชท
+                            </a>
+                          )}
+                          {room.contract_id && (
+                            <a
+                              href={`/contract-print/${room.contract_id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-2.5 py-1 bg-secondary hover:bg-secondary/80 text-foreground rounded-lg text-[10px] font-bold border border-border transition-colors"
+                            >
+                              📄 สัญญา
+                            </a>
+                          )}
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => handleEdit(room)}
+                              className="px-2.5 py-1 bg-primary/10 hover:bg-primary/20 text-primary rounded-lg text-[10px] font-bold transition-colors cursor-pointer"
+                            >
+                              ✏️ แก้ไข
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : (
+          /* Cards Grid View */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {filteredRooms.map((room) => {
               const firstImage = getFirstImage(room.image_url);
@@ -692,36 +759,137 @@ export default function RoomsManagement() {
                       )}
                    </div>
 
-                   {/* Ready Date & Fee Breakdown Badges */}
-                   <div className="flex flex-wrap gap-1.5 mb-4">
-                      {amenitiesCount > 0 && (
-                        <span className="px-2.5 py-1 bg-secondary text-foreground text-[10px] font-bold rounded-lg border border-border">
-                          🛋️ ของในห้อง ({amenitiesCount})
-                        </span>
-                      )}
-                      <span className="px-2.5 py-1 bg-primary/10 text-primary text-[10px] font-bold rounded-lg border border-primary/20">
-                        🛡️ ประกัน {room.deposit_amount ? `฿${formatBaht(room.deposit_amount)}` : '-'}
-                      </span>
-                      <span className="px-2.5 py-1 bg-cyan-500/10 text-cyan-500 text-[10px] font-bold rounded-lg border border-cyan-500/20">
-                        💧 น้ำ {billingRates ? `฿${formatBaht(billingRates.waterPerPerson)}/คน` : '-'}
-                      </span>
-                      <span className="px-2.5 py-1 bg-amber-500/10 text-amber-500 text-[10px] font-bold rounded-lg border border-amber-500/20">
-                        🧹 ส่วนกลาง {billingRates ? `฿${formatBaht(billingRates.commonFee)}` : '-'}
-                      </span>
+                   {/* Smart Pill Status Bar (Option 3: Clean 1-Line Status) */}
+                   <div className="mb-3.5">
+                     {room.tenant_name ? (
+                       <button
+                         type="button"
+                         onClick={() => setSelectedTenantRoom(room)}
+                         className="w-full h-11 px-3 rounded-xl bg-blue-50/80 hover:bg-blue-100/90 border border-blue-200/80 text-slate-800 dark:text-slate-100 flex items-center justify-between gap-2 transition-all group cursor-pointer text-left shadow-2xs"
+                         title="คลิกเพื่อดูข้อมูลผู้เช่าและสัญญา"
+                       >
+                         <div className="flex items-center gap-2 min-w-0">
+                           <span className="w-6 h-6 rounded-lg bg-blue-500/15 text-blue-600 flex items-center justify-center text-xs shrink-0 font-bold">
+                             👤
+                           </span>
+                           <span className="font-bold text-xs text-slate-800 dark:text-slate-100 truncate group-hover:text-blue-600 transition-colors">
+                             {room.tenant_name}
+                           </span>
+                         </div>
+                         <div className="flex items-center gap-1.5 shrink-0">
+                           {room.contract_end_date && (
+                             <span className="text-[10px] font-bold text-blue-700 bg-white/90 dark:bg-slate-800 px-2 py-0.5 rounded-md border border-blue-200/70 whitespace-nowrap">
+                               หมด {thaiDate(String(room.contract_end_date).slice(0, 10))}
+                             </span>
+                           )}
+                           <span className="text-blue-400 group-hover:translate-x-0.5 transition-transform text-xs font-bold">›</span>
+                         </div>
+                       </button>
+                     ) : room.status === 'Available' ? (
+                       <div className="w-full h-11 px-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80 flex items-center justify-between gap-2 shadow-2xs">
+                         <div className="flex items-center gap-2 min-w-0">
+                           <span className="w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center text-xs shrink-0 font-bold">
+                             🟢
+                           </span>
+                           <span className="font-bold text-xs text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                             {room.ready_to_occupy_date ? `พร้อมอยู่ ${thaiDate(room.ready_to_occupy_date)}` : 'ว่างพร้อมเข้าอยู่'}
+                           </span>
+                         </div>
+                         <button
+                           type="button"
+                           onClick={() => {
+                             setWalkInRoomId(room.id);
+                             setIsWalkInOpen(true);
+                           }}
+                           className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold shadow-2xs transition-all active:scale-95 flex items-center gap-1 shrink-0 cursor-pointer"
+                           title="รับผู้เช่า Walk-in เข้าห้องนี้ทันที"
+                         >
+                           <span>🚶</span>
+                           <span>รับ Walk-in</span>
+                         </button>
+                       </div>
+                     ) : room.status === 'MovingOut' ? (
+                       <div className="w-full h-11 px-3 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-center justify-between gap-2 shadow-2xs">
+                         <div className="flex items-center gap-2 min-w-0">
+                           <span className="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-600 flex items-center justify-center text-xs shrink-0 font-bold">
+                             📦
+                           </span>
+                           <span className="font-bold text-xs text-amber-800 dark:text-amber-300 truncate">
+                             {room.tenant_name ? `แจ้งออก (${room.tenant_name})` : 'แจ้งย้ายออก'}
+                           </span>
+                         </div>
+                         {room.tenant_name && (
+                           <button
+                             type="button"
+                             onClick={() => setSelectedTenantRoom(room)}
+                             className="px-2 py-0.5 bg-white text-amber-800 border border-amber-200 rounded-md text-[10px] font-bold shrink-0 hover:bg-amber-100 transition-colors cursor-pointer"
+                           >
+                             ดูข้อมูล ›
+                           </button>
+                         )}
+                       </div>
+                     ) : (
+                       <div className="w-full h-11 px-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center gap-2 text-slate-600 dark:text-slate-400 shadow-2xs">
+                         <span className="w-6 h-6 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-500 flex items-center justify-center text-xs shrink-0 font-bold">
+                           🔧
+                         </span>
+                         <span className="font-bold text-xs truncate">
+                           {statusText('room', room.status)}
+                         </span>
+                       </div>
+                     )}
                    </div>
 
-                   {canEdit && (<div className="mt-auto flex items-center gap-3 pt-6 border-t border-[#F3EFE9]">
+                   {/* Room Details & Rates: Clean Text List (No Cards/Frames) */}
+                   <div className="space-y-1.5 mb-4 text-xs">
+                      <div className="flex items-center justify-between text-muted-foreground">
+                         <span className="flex items-center gap-1.5">
+                            <span>🛋️</span> ของในห้อง
+                         </span>
+                         <span className="font-bold text-foreground">
+                            {amenitiesCount > 0 ? `${amenitiesCount} รายการ` : 'ตามประเภทห้อง'}
+                         </span>
+                      </div>
+                      <div className="flex items-center justify-between text-muted-foreground">
+                         <span className="flex items-center gap-1.5">
+                            <span>🛡️</span> เงินประกัน
+                         </span>
+                         <span className="font-mono font-bold text-foreground">
+                            {room.deposit_amount ? `฿${formatBaht(room.deposit_amount)}` : '-'}
+                         </span>
+                      </div>
+                      <div className="flex items-center justify-between text-muted-foreground">
+                         <span className="flex items-center gap-1.5">
+                            <span>🏷️</span> ค่าจอง
+                         </span>
+                         <span className="font-mono font-bold text-emerald-600">
+                            {room.booking_fee !== undefined && room.booking_fee !== null ? `฿${formatBaht(room.booking_fee)}` : '฿1,000'}
+                         </span>
+                      </div>
+                      <div className="flex items-center justify-between text-muted-foreground">
+                         <span className="flex items-center gap-1.5">
+                            <span>💧</span> ค่าน้ำ
+                         </span>
+                         <span className="font-mono font-bold text-foreground">
+                            {billingRates ? `฿${formatBaht(billingRates.waterPerPerson)}/คน` : '-'}
+                         </span>
+                      </div>
+                      <div className="flex items-center justify-between text-muted-foreground">
+                         <span className="flex items-center gap-1.5">
+                            <span>🧹</span> ค่าส่วนกลาง
+                         </span>
+                         <span className="font-mono font-bold text-foreground">
+                            {billingRates ? `฿${formatBaht(billingRates.commonFee)}` : '-'}
+                         </span>
+                      </div>
+                   </div>
+
+                   {canEdit && (<div className="mt-auto pt-4 border-t border-border/60">
                       <button 
                         onClick={() => handleEdit(room)}
-                        className="flex-1 bg-card text-muted-foreground py-3.5 rounded-2xl text-xs font-bold border border-border hover:bg-primary/90 hover:text-white hover:border-primary hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-95"
+                        className="w-full bg-secondary text-foreground py-2.5 rounded-xl text-xs font-bold border border-border hover:bg-primary hover:text-white transition-all active:scale-95 cursor-pointer"
                       >
                          แก้ไขข้อมูล
-                      </button>
-                      <button 
-                        onClick={() => handleDelete(room.id)}
-                        className="p-3.5 text-rose-300 hover:text-rose-500 hover:bg-rose-50 rounded-2xl transition-all group/del"
-                      >
-                         <svg className="w-5 h-5 group-hover/del:scale-125 duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                       </button>
                    </div>)}
                 </div>
@@ -731,688 +899,581 @@ export default function RoomsManagement() {
         )}
       </div>
 
-      {/* CRUD Modal - Premium Redesign */}
+      {/* CRUD Modal - Premium Redesign (Cleaned up: Removed icons, subtitles, 2x preset, OCPB notice, and summary card per user request) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-300">
-          <div className="bg-card rounded-3xl sm:rounded-[48px] w-full max-w-2xl overflow-hidden shadow-2xl animate-in zoom-in slide-in-from-bottom duration-500 border border-border max-h-[92vh] flex flex-col">
-             <div className="bg-card border-b border-border px-6 py-6 sm:px-10 sm:py-8 text-white relative overflow-hidden shrink-0">
-                <div className="relative z-10 text-center">
-                  <h2 className="text-2xl sm:text-3xl font-black mb-1 tracking-tight">{editingRoom ? 'แก้ไขข้อมูลยูนิต' : 'เพิ่มยูนิตใหม่'}</h2>
-                  <p className="text-white/40 text-[9px] font-black uppercase tracking-[0.3em] font-display font-medium">SMARTDOM PREMIUM REAL ESTATE</p>
-                </div>
+          <div className="bg-card rounded-3xl sm:rounded-[36px] w-full max-w-5xl xl:max-w-6xl overflow-hidden shadow-2xl animate-in zoom-in slide-in-from-bottom duration-500 border border-border max-h-[94vh] flex flex-col">
+             {/* Header - Clean without icon & subtitle */}
+             <div className="bg-card border-b border-border px-6 py-4 sm:px-8 sm:py-4 flex items-center justify-between relative shrink-0">
+                <h2 className="text-lg sm:text-xl font-black tracking-tight text-foreground">
+                  แก้ไขข้อมูลห้อง {formData.room_number || '-'}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="w-8 h-8 rounded-xl bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground flex items-center justify-center text-sm font-bold transition-all cursor-pointer"
+                  title="ปิดหน้าต่าง"
+                >
+                  ✕
+                </button>
              </div>
              
-             <div className="overflow-y-auto p-5 sm:p-10 custom-scrollbar">
-               <form onSubmit={handleSubmit} className="space-y-6 sm:space-y-8">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8">
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">หมายเลขห้อง</label>
-                        <input 
-                          type="text" 
-                          required
-                          value={formData.room_number}
-                          onChange={(e) => setFormData({...formData, room_number: e.target.value})}
-                          className="w-full px-6 py-4 bg-background border border-border rounded-[24px] focus:ring-4 focus:ring-primary/10 focus:border-primary focus:bg-card outline-none font-black text-foreground text-lg transition-all"
-                          placeholder="101"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">ประเภท (Type)</label>
-                        <select 
-                            value={formData.room_type}
-                            onChange={(e) => {
-                              const newType = e.target.value;
-                              setFormData({
-                                ...formData,
-                                room_type: newType,
-                                amenities: itemsForRoomType(newType).map((it) => it.name)
-                              });
-                            }}
-                            className="w-full px-6 py-4 bg-background border border-border rounded-[24px] font-black outline-none text-foreground transition-all focus:bg-card cursor-pointer"
-                        >
-                            {ROOM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                            {formData.room_type && !ROOM_TYPES.some((t) => t.value === formData.room_type) && <option value={formData.room_type}>{formData.room_type}</option>}
-                        </select>
-                    </div>
-                  </div>
+             {/* Body: 2 Columns (Left: Album + Details, Right: Pricing + Ready Date + Buttons) */}
+             <div className="overflow-y-auto p-4 sm:p-6 custom-scrollbar flex-1">
+               <form onSubmit={handleSubmit} className="space-y-4">
+                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                   
+                   {/* ── LEFT COLUMN (7 cols): อัลบั้มรูป + รายละเอียดพื้นฐาน + ของในห้อง ── */}
+                   <div className="lg:col-span-7 space-y-3.5">
+                     
+                     {/* 1. อัลบั้มรูปภาพห้องพัก (Gallery) - Clean header without subtitle */}
+                     <div className="p-3.5 rounded-2xl bg-secondary/30 border border-border/80 space-y-2">
+                       <div className="flex items-center justify-between">
+                         <span className="text-[10px] font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                           <span>📸</span> อัลบั้มรูปภาพห้องพัก ({formData.images.length} รูป)
+                         </span>
+                       </div>
 
-                  {/* Custom Room Items / Furniture Manager */}
-                  <div className="p-4 sm:p-5 rounded-3xl bg-secondary/40 border border-border space-y-3" data-room-items>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-foreground flex items-center gap-1.5">
-                          <span>🛋️</span> ของในห้อง ({formData.amenities?.length || 0} รายการ)
-                        </span>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
-                          คลิก ✕ เพื่อนำของที่ไม่มีออก หรือพิมพ์เพิ่มของพิเศษที่มีในห้องนี้ได้
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setFormData({ ...formData, amenities: itemsForRoomType(formData.room_type).map((it) => it.name) })}
-                        className="text-[10px] font-bold text-primary hover:underline self-start sm:self-auto cursor-pointer"
-                      >
-                        🔄 รีเซ็ตตามประเภทห้อง
-                      </button>
-                    </div>
+                       {/* Photo Grid */}
+                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                         {formData.images.map((img, idx) => (
+                           <div key={idx} className="relative aspect-video rounded-xl overflow-hidden border border-border group/img shadow-2xs hover:border-primary transition-all bg-card">
+                             <Image src={img} alt={`Preview ${idx}`} fill unoptimized className="object-cover" />
+                             {idx === 0 && (
+                               <span className="absolute bottom-1 left-1 bg-black/70 backdrop-blur-xs text-amber-300 text-[9px] font-bold px-1.5 py-0.5 rounded-md">
+                                 ⭐ ปก
+                               </span>
+                             )}
+                             <button 
+                               type="button"
+                               onClick={() => removeImage(idx)}
+                               className="absolute top-1 right-1 bg-rose-500 hover:bg-rose-600 text-white p-1 rounded-md opacity-0 group-hover/img:opacity-100 transition-opacity shadow-sm scale-90 cursor-pointer"
+                               title="ลบรูปนี้"
+                             >
+                               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
+                             </button>
+                           </div>
+                         ))}
+                         
+                         {/* Upload Tile */}
+                         <label className="aspect-video rounded-xl border-2 border-dashed border-border bg-card flex flex-col items-center justify-center cursor-pointer hover:border-primary hover:bg-card transition-all group">
+                           {isCompressing ? (
+                             <div className="flex flex-col items-center justify-center gap-1 p-1 text-center">
+                               <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+                               <span className="text-[8px] font-bold text-muted-foreground">ย่อรูป...</span>
+                             </div>
+                           ) : (
+                             <>
+                               <div className="p-1 rounded-md bg-secondary text-muted-foreground group-hover:text-primary transition-colors">
+                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
+                                 </svg>
+                               </div>
+                               <span className="text-[9px] font-black text-muted-foreground uppercase tracking-wider mt-0.5">+ เพิ่มรูปภาพ</span>
+                             </>
+                           )}
+                           <input 
+                             type="file" 
+                             accept="image/*" 
+                             multiple
+                             disabled={isCompressing}
+                             className="hidden" 
+                             onChange={handleFileUpload}
+                           />
+                         </label>
+                       </div>
+                     </div>
 
-                    {/* Item chips */}
-                    <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-1 custom-scrollbar">
-                      {formData.amenities?.map((item, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-background border border-border text-foreground shadow-2xs group hover:border-primary/40 transition-all"
-                        >
-                          <span>✓ {item}</span>
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, amenities: formData.amenities.filter((_, i) => i !== idx) })}
-                            className="text-muted-foreground hover:text-rose-500 rounded-full w-3.5 h-3.5 flex items-center justify-center text-[10px] transition-colors cursor-pointer"
-                            title={`ลบ ${item}`}
-                          >
-                            ✕
-                          </button>
-                        </span>
-                      ))}
-                      {(!formData.amenities || formData.amenities.length === 0) && (
-                        <p className="text-xs text-muted-foreground italic py-1">ไม่มีของในห้อง (สามารถพิมพ์เพิ่มด้านล่างได้)</p>
-                      )}
-                    </div>
+                     {/* 2. รายละเอียดพื้นฐานห้องพัก (Basic Details) */}
+                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-secondary/30 p-3 rounded-2xl border border-border/80">
+                       <div className="space-y-1">
+                         <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">
+                           หมายเลขห้อง <span className="text-[9px] text-amber-500 font-bold">(คงที่)</span>
+                         </label>
+                         <input 
+                           type="text" 
+                           required
+                           readOnly
+                           disabled
+                           value={formData.room_number}
+                           className="w-full px-3 py-2 bg-secondary/60 border border-border rounded-xl outline-none font-black text-muted-foreground text-sm cursor-not-allowed select-none"
+                           placeholder="101"
+                         />
+                       </div>
 
-                    {/* Add custom item */}
-                    <div className="flex items-center gap-2 pt-1 border-t border-border/40">
-                      <input
-                        type="text"
-                        placeholder="+ เพิ่มของในห้อง (เช่น ไมโครเวฟ, ตู้เย็น, โซฟา...)"
-                        value={newSingleItem}
-                        onChange={(e) => setNewSingleItem(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const trimmed = newSingleItem.trim();
-                            if (trimmed && !formData.amenities.includes(trimmed)) {
-                              setFormData({ ...formData, amenities: [...formData.amenities, trimmed] });
-                              setNewSingleItem('');
-                            }
-                          }
-                        }}
-                        className="flex-1 px-3.5 py-2 bg-background border border-border rounded-xl text-xs font-bold text-foreground outline-none focus:border-primary transition-all"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const trimmed = newSingleItem.trim();
-                          if (trimmed && !formData.amenities.includes(trimmed)) {
-                            setFormData({ ...formData, amenities: [...formData.amenities, trimmed] });
-                            setNewSingleItem('');
-                          }
-                        }}
-                        className="px-3.5 py-2 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
-                      >
-                        + เพิ่ม
-                      </button>
-                    </div>
-                  </div>
+                       <div className="space-y-1">
+                         <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">ประเภทห้อง *</label>
+                         <select 
+                           value={formData.room_type}
+                           onChange={(e) => {
+                             const newType = e.target.value;
+                             setFormData({
+                               ...formData,
+                               room_type: newType,
+                               amenities: itemsForRoomType(newType).map((it) => it.name)
+                             });
+                           }}
+                           className="w-full px-2.5 py-2 bg-background border border-border rounded-xl font-black text-xs outline-none text-foreground transition-all focus:border-primary cursor-pointer"
+                         >
+                           {ROOM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                           {formData.room_type && !ROOM_TYPES.some((t) => t.value === formData.room_type) && <option value={formData.room_type}>{formData.room_type}</option>}
+                         </select>
+                       </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">ชั้น (Floor)</label>
-                        <input 
-                            type="number" {...NUMBER_INPUT_PROPS} 
-                            value={formData.floor}
-                            onChange={(e) => setFormData({...formData, floor: parseInt(e.target.value) || 1})}
-                            className="w-full px-6 py-4 bg-background border border-border rounded-[24px] font-black outline-none text-foreground focus:bg-card transition-all"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">สถานะ</label>
-                        {/* commit 28a: "ว่าง" / "ปิดปรับปรุง" only; a status from a contract is shown read-only */}
-                        {editingRoom && !isManualRoomStatus(editingRoom.status) ? (
-                          <div className="w-full px-6 py-4 bg-secondary border border-border rounded-[24px] font-black text-muted-foreground">
-                            {statusText('room', editingRoom.status)}
-                            <span className="block text-[10px] font-bold mt-1">ระบบตั้งจากสัญญา แก้เองไม่ได้</span>
-                          </div>
-                        ) : (
-                        <select 
-                            value={formData.status}
-                            onChange={(e) => setFormData({...formData, status: e.target.value})}
-                            className="w-full px-6 py-4 bg-background border border-border rounded-[24px] font-black outline-none text-foreground focus:bg-card cursor-pointer"
-                        >
-                            <option value="Available">ว่าง</option>
-                            <option value="Maintenance">ปิดปรับปรุง</option>
-                        </select>
-                        )}
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">
-                          วันที่พร้อมเข้าอยู่
-                        </label>
-                        {formData.ready_to_occupy_date && (
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, ready_to_occupy_date: '' })}
-                            className="text-[10px] font-bold text-rose-500 hover:underline cursor-pointer"
-                          >
-                            ล้างค่า
-                          </button>
-                        )}
-                      </div>
-                      <ThaiDatePicker
-                        aria-label="วันที่ห้องพร้อมเข้าอยู่"
-                        value={formData.ready_to_occupy_date}
-                        onChange={(v) => setFormData({ ...formData, ready_to_occupy_date: v })}
-                        className="w-full px-6 py-4 bg-background border border-border rounded-[24px] font-bold outline-none text-foreground focus:bg-card transition-all text-sm"
-                      />
-                    </div>
-                  </div>
+                       <div className="space-y-1">
+                         <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">ชั้น (Floor)</label>
+                         <input 
+                           type="number" {...NUMBER_INPUT_PROPS} 
+                           value={formData.floor}
+                           onChange={(e) => setFormData({...formData, floor: parseInt(e.target.value) || 1})}
+                           className="w-full px-3 py-2 bg-background border border-border rounded-xl font-black outline-none text-foreground focus:border-primary transition-all text-sm"
+                         />
+                       </div>
 
-                  {/* Pricing & Fee Configuration */}
-                  <div className="bg-primary/5 p-5 sm:p-6 rounded-3xl border border-primary/20 space-y-4">
-                    <span className="text-[10px] font-black text-primary uppercase tracking-widest block">
-                      💵 อัตราค่าเช่าและค่าบริการ (Pricing & Fees)
-                    </span>
+                       <div className="space-y-1">
+                         <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">สถานะห้อง</label>
+                         {editingRoom && !isManualRoomStatus(editingRoom.status) ? (
+                           <div className="w-full px-2.5 py-2 bg-secondary border border-border rounded-xl font-black text-muted-foreground text-xs truncate" title="ระบบตั้งจากสัญญา แก้เองไม่ได้">
+                             {statusText('room', editingRoom.status)}
+                           </div>
+                         ) : (
+                           <select 
+                             value={formData.status}
+                             onChange={(e) => setFormData({...formData, status: e.target.value})}
+                             className="w-full px-2.5 py-2 bg-background border border-border rounded-xl font-black text-xs outline-none text-foreground focus:border-primary cursor-pointer"
+                           >
+                             <option value="Available">ว่าง</option>
+                             <option value="Maintenance">ปิดปรับปรุง</option>
+                           </select>
+                         )}
+                       </div>
+                     </div>
 
-                    <div className="space-y-2">
-                      <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1 text-center">ราคาค่าเช่าห้อง / เดือน (Rental Price)</label>
-                      <div className="relative group max-w-xs mx-auto">
-                          <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-black text-muted-foreground group-focus-within:scale-110 transition-transform">฿</span>
-                          <input 
-                            type="number" {...NUMBER_INPUT_PROPS} 
-                            required
-                            value={formData.price}
-                            onChange={(e) => {
-                              const p = parseFloat(e.target.value) || 0;
-                              const maxDep = p * 2;
-                              const newDep = (!editingRoom && (!formData.deposit_amount || formData.deposit_amount === formData.price * 2 || formData.deposit_amount === 3000))
-                                ? maxDep
-                                : Math.min(formData.deposit_amount, maxDep);
-                              setFormData({ ...formData, price: p, deposit_amount: newDep });
-                            }}
-                            className="w-full pl-14 pr-6 py-4 bg-background border border-primary/40 rounded-[24px] font-black outline-none text-foreground text-2xl text-center focus:ring-4 focus:ring-primary/10 focus:bg-card transition-all"
-                            placeholder="4500"
-                          />
-                      </div>
-                    </div>
+                     {/* 3. ของในห้องพัก (Amenities / Furniture) */}
+                     <div className="p-3 rounded-2xl bg-secondary/30 border border-border/80 space-y-2" data-room-items>
+                       <div className="flex items-center justify-between">
+                         <span className="text-[10px] font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                           <span>🛋️</span> ของในห้อง ({formData.amenities?.length || 0} รายการ)
+                         </span>
+                         <button
+                           type="button"
+                           onClick={() => setFormData({ ...formData, amenities: itemsForRoomType(formData.room_type).map((it) => it.name) })}
+                           className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
+                         >
+                           🔄 รีเซ็ตตามประเภทห้อง
+                         </button>
+                       </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                      <div className="space-y-1.5 sm:col-span-2">
-                        <div className="flex justify-between items-center">
-                          <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">
-                            🛡️ เงินประกัน (Deposit)
-                          </label>
-                          <span className="text-[10px] text-muted-foreground font-bold">
-                            สูงสุด ฿{(formData.price * 2).toLocaleString()} (รวมล่วงหน้าไม่เกิน 3 เท่า)
-                          </span>
-                        </div>
-                        <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">฿</span>
-                          <input 
-                            type="number" {...NUMBER_INPUT_PROPS} 
-                            value={formData.deposit_amount}
-                            onChange={(e) => setFormData({...formData, deposit_amount: parseFloat(e.target.value) || 0})}
-                            className={`w-full pl-8 pr-3 py-3 bg-background border rounded-2xl font-bold text-foreground text-sm outline-none transition-all ${
-                              Number(formData.deposit_amount) + Number(formData.price) > Number(formData.price) * 3
-                                ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/30'
-                                : 'border-border focus:ring-2 focus:ring-primary/30'
-                            }`}
-                            placeholder="3000"
-                          />
-                        </div>
+                       {/* Item chips */}
+                       <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1 custom-scrollbar">
+                         {formData.amenities?.map((item, idx) => (
+                           <span
+                             key={idx}
+                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-background border border-border text-foreground shadow-2xs group hover:border-primary/40 transition-all"
+                           >
+                             <span>{item}</span>
+                             <button
+                               type="button"
+                               onClick={() => setFormData({ ...formData, amenities: formData.amenities.filter((_, i) => i !== idx) })}
+                               className="text-muted-foreground hover:text-rose-500 rounded-full w-3.5 h-3.5 flex items-center justify-center text-[10px] transition-colors cursor-pointer"
+                               title={`ลบ ${item}`}
+                             >
+                               ✕
+                             </button>
+                           </span>
+                         ))}
+                         {(!formData.amenities || formData.amenities.length === 0) && (
+                           <p className="text-xs text-muted-foreground italic py-1">ไม่มีของในห้อง (พิมพ์เพิ่มด้านล่างได้)</p>
+                         )}
+                       </div>
 
-                        {/* Preset calculation buttons */}
-                        <div className="flex items-center gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, deposit_amount: formData.price })}
-                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
-                          >
-                            1 เท่า (฿{formData.price.toLocaleString()})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setFormData({ ...formData, deposit_amount: formData.price * 2 })}
-                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 transition-all cursor-pointer"
-                          >
-                            2 เท่า (฿{(formData.price * 2).toLocaleString()}) [แนะนำ]
-                          </button>
-                        </div>
+                       {/* Add custom item */}
+                       <div className="flex items-center gap-2 pt-1 border-t border-border/40">
+                         <input
+                           type="text"
+                           placeholder="+ เพิ่มของในห้อง (เช่น ไมโครเวฟ, โซฟา...)"
+                           value={newSingleItem}
+                           onChange={(e) => setNewSingleItem(e.target.value)}
+                           onKeyDown={(e) => {
+                             if (e.key === 'Enter') {
+                               e.preventDefault();
+                               const trimmed = newSingleItem.trim();
+                               if (trimmed && !formData.amenities.includes(trimmed)) {
+                                 setFormData({ ...formData, amenities: [...formData.amenities, trimmed] });
+                                 setNewSingleItem('');
+                               }
+                             }
+                           }}
+                           className="flex-1 px-3 py-1.5 bg-background border border-border rounded-xl text-xs font-bold text-foreground outline-none focus:border-primary transition-all"
+                         />
+                         <button
+                           type="button"
+                           onClick={() => {
+                             const trimmed = newSingleItem.trim();
+                             if (trimmed && !formData.amenities.includes(trimmed)) {
+                               setFormData({ ...formData, amenities: [...formData.amenities, trimmed] });
+                               setNewSingleItem('');
+                             }
+                           }}
+                           className="px-3 py-1.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/20 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
+                         >
+                           + เพิ่ม
+                         </button>
+                       </div>
+                     </div>
+                   </div>
 
-                        {formData.deposit_amount + formData.price > formData.price * 3 ? (
-                          <p className="text-[10px] text-rose-600 font-bold mt-1">
-                            ⚠️ เงินประกัน ฿{formData.deposit_amount.toLocaleString()} + ค่าเช่าล่วงหน้า ฿{formData.price.toLocaleString()} เกิน 3 เท่าของค่าเช่า (สูงสุดไม่เกิน ฿{(formData.price * 2).toLocaleString()})
-                          </p>
-                        ) : (
-                          <p className="text-[10px] text-emerald-600 font-bold mt-1">
-                            ✓ ถูกต้องตามกฎหมาย สคบ. (รวมค่าเช่าล่วงหน้า 1 เดือน = ฿{(formData.deposit_amount + formData.price).toLocaleString()} ไม่เกิน 3 เท่า)
-                          </p>
-                        )}
-                      </div>
+                   {/* ── RIGHT COLUMN (5 cols): ค่าใช้จ่าย + กำหนดวันที่เข้าพักได้ + ปุ่ม ── */}
+                   <div className="lg:col-span-5 space-y-3.5 flex flex-col justify-between">
+                     
+                     {/* 1. ค่าใช้จ่ายและเงินประกัน (Pricing & Fees Card) */}
+                     <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 space-y-3">
+                       <span className="text-[10px] font-black text-primary uppercase tracking-widest block flex items-center gap-1.5">
+                         <span>💵</span> อัตราค่าเช่าและเงินประกัน (Pricing & Fees)
+                       </span>
 
-                      <div className="space-y-1.5 sm:col-span-1">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">
-                          💧 น้ำ / 🧹 ส่วนกลาง
-                        </label>
-                        <div className="px-3 py-2.5 bg-background border border-border rounded-2xl text-[11px] font-bold text-muted-foreground leading-tight">
-                          น้ำ {billingRates ? `฿${formatBaht(billingRates.waterPerPerson)}` : '-'} · ส่วนกลาง {billingRates ? `฿${formatBaht(billingRates.commonFee)}` : '-'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                       {/* Rent Price Input */}
+                       <div className="space-y-1">
+                         <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">
+                           ราคาค่าเช่าห้อง / เดือน *
+                         </label>
+                         <div className="relative group">
+                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-black text-muted-foreground group-focus-within:text-primary transition-colors">฿</span>
+                           <input 
+                             type="number" {...NUMBER_INPUT_PROPS} 
+                             required
+                             value={formData.price}
+                             onChange={(e) => {
+                               const p = parseFloat(e.target.value) || 0;
+                               const maxDep = p * 2;
+                               const newDep = (!editingRoom && (!formData.deposit_amount || formData.deposit_amount === formData.price * 2 || formData.deposit_amount === 3000))
+                                 ? maxDep
+                                 : Math.min(formData.deposit_amount, maxDep);
+                               setFormData({ ...formData, price: p, deposit_amount: newDep });
+                             }}
+                             className="w-full pl-8 pr-14 py-2 bg-background border border-primary/30 rounded-xl font-black outline-none text-foreground text-base focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                             placeholder="4500"
+                           />
+                           <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">/ เดือน</span>
+                         </div>
+                       </div>
 
-                  <div className="space-y-4">
-                    <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">รูปภาพห้องพัก (Gallery - หลายรูป)</label>
-                    
-                    <div className="grid grid-cols-3 gap-4">
-                        {formData.images.map((img, idx) => (
-                          <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden border-2 border-border group/img shadow-sm hover:border-primary transition-all">
-                              <Image src={img} alt={`Preview ${idx}`} fill unoptimized className="object-cover" />
-                              <button 
-                                type="button"
-                                onClick={() => removeImage(idx)}
-                                className="absolute top-2 right-2 bg-rose-500 text-white p-1.5 rounded-lg opacity-0 group-hover/img:opacity-100 transition-opacity shadow-lg scale-90"
-                              >
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
-                              </button>
-                          </div>
-                        ))}
-                        
-                        <label className="aspect-square rounded-2xl border-2 border-dashed border-border bg-card flex flex-col items-center justify-center cursor-pointer hover:border-primary hover:bg-card transition-all group">
-                            {isCompressing ? (
-                              <div className="flex flex-col items-center justify-center gap-1.5 p-2 text-center">
-                                <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
-                                <span className="text-[9px] font-bold text-muted-foreground">กำลังย่อรูป...</span>
-                              </div>
-                            ) : (
-                              <>
-                                <div className="w-10 h-10 bg-card rounded-xl shadow-sm mb-2 flex items-center justify-center group-hover:scale-110 transition-transform">
-                                  <svg className="w-6 h-6 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                                  </svg>
-                                </div>
-                                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-widest">เพิ่มรูป</span>
-                              </>
-                            )}
-                            <input 
-                                type="file" 
-                                accept="image/*" 
-                                multiple
-                                disabled={isCompressing}
-                                className="hidden" 
-                                onChange={handleFileUpload}
-                            />
-                        </label>
-                    </div>
-                  </div>
+                       {/* Deposit Input & Single Preset Button */}
+                       <div className="space-y-1">
+                         <div className="flex justify-between items-center">
+                           <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">
+                             🛡️ เงินประกัน (Deposit)
+                           </label>
+                           <span className="text-[10px] text-muted-foreground font-bold">
+                             สูงสุด ฿{(formData.price * 2).toLocaleString()}
+                           </span>
+                         </div>
+                         <div className="relative">
+                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">฿</span>
+                           <input 
+                             type="number" {...NUMBER_INPUT_PROPS} 
+                             value={formData.deposit_amount}
+                             onChange={(e) => setFormData({...formData, deposit_amount: parseFloat(e.target.value) || 0})}
+                             className={`w-full pl-7 pr-3 py-1.5 bg-background border rounded-xl font-bold text-foreground text-sm outline-none transition-all ${
+                               Number(formData.deposit_amount) + Number(formData.price) > Number(formData.price) * 3
+                                 ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/30'
+                                 : 'border-border focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                             }`}
+                             placeholder="3000"
+                           />
+                         </div>
 
-                  {formError && <p role="alert" className="px-4 py-3 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-500 text-sm font-bold text-center">{formError}</p>}
-                  <div className="flex gap-4 sm:gap-6 pt-4 sm:pt-6 sr-only-btn-container shrink-0">
-                    <button 
-                      type="button" 
-                      onClick={() => setIsModalOpen(false)} 
-                      className="flex-1 py-4 sm:py-5 text-muted-foreground font-black hover:bg-secondary rounded-[24px] sm:rounded-[28px] transition-all text-sm"
-                    >
-                      ยกเลิก
-                    </button>
-                    <button 
-                      type="submit" 
-                      disabled={isSubmitting || isCompressing || formNegative || (Number(formData.deposit_amount) + Number(formData.price) > Number(formData.price) * 3)}
-                      className="flex-[2] py-4 sm:py-5 bg-primary text-white font-black rounded-[24px] sm:rounded-[28px] shadow-xl hover:brightness-110 active:scale-95 transition-all text-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                    >
-                        {isSubmitting ? (
-                          <>
-                            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                            <span>กำลังบันทึก...</span>
-                          </>
-                        ) : (
-                          editingRoom ? 'อัปเดตข้อมูล' : 'บันทึกลงฐานข้อมูล'
-                        )}
-                    </button>
-                  </div>
+                         {/* Only 1x Preset Button */}
+                         <div className="flex items-center gap-1.5 pt-0.5">
+                           <button
+                             type="button"
+                             onClick={() => setFormData({ ...formData, deposit_amount: formData.price })}
+                             className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
+                           >
+                             1 เท่า (฿{formData.price.toLocaleString()})
+                           </button>
+                         </div>
+                       </div>
+
+                       {/* 1.1 ค่าจองห้องพัก (Booking Fee) */}
+                       <div className="space-y-1">
+                         <div className="flex justify-between items-center">
+                           <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">
+                             🏷️ ค่าจองห้องพัก (Booking Fee)
+                           </label>
+                           <span className="text-[10px] text-muted-foreground font-bold">
+                             เป็นส่วนหนึ่งของเงินประกัน (สูงสุด ฿{formData.deposit_amount.toLocaleString()})
+                           </span>
+                         </div>
+                         <div className="relative">
+                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">฿</span>
+                           <input 
+                             type="number" {...NUMBER_INPUT_PROPS} 
+                             value={formData.booking_fee}
+                             onChange={(e) => setFormData({...formData, booking_fee: parseFloat(e.target.value) || 0})}
+                             className={`w-full pl-7 pr-3 py-1.5 bg-background border rounded-xl font-bold text-foreground text-sm outline-none transition-all ${
+                               Number(formData.booking_fee) > Number(formData.deposit_amount)
+                                 ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/30'
+                                 : 'border-border focus:ring-2 focus:ring-primary/20 focus:border-primary'
+                             }`}
+                             placeholder="1000"
+                           />
+                         </div>
+
+                         {/* Presets for Booking Fee */}
+                         <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
+                           <button
+                             type="button"
+                             onClick={() => setFormData({ ...formData, booking_fee: 500 })}
+                             className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
+                           >
+                             ฿500
+                           </button>
+                           <button
+                             type="button"
+                             onClick={() => setFormData({ ...formData, booking_fee: 1000 })}
+                             className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 border border-emerald-500/20 transition-all cursor-pointer"
+                           >
+                             ฿1,000 [มาตรฐาน]
+                           </button>
+                           <button
+                             type="button"
+                             onClick={() => setFormData({ ...formData, booking_fee: Math.round(formData.deposit_amount * 0.5) })}
+                             className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
+                           >
+                             50% ของเงินประกัน (฿{Math.round(formData.deposit_amount * 0.5).toLocaleString()})
+                           </button>
+                         </div>
+                         {Number(formData.booking_fee) > Number(formData.deposit_amount) && (
+                           <p className="text-[10px] text-rose-600 font-bold">
+                             ⚠️ ค่าจองต้องไม่เกินเงินประกันสัญญา (฿{formData.deposit_amount.toLocaleString()})
+                           </p>
+                         )}
+                       </div>
+
+                       {/* Rates Info */}
+                       <div className="px-3 py-1.5 bg-background/80 border border-border/80 rounded-xl text-[10px] font-bold text-muted-foreground flex items-center justify-between">
+                         <span>💧 น้ำ: {billingRates ? `฿${formatBaht(billingRates.waterPerPerson)}/คน` : '-'}</span>
+                         <span>🧹 ส่วนกลาง: {billingRates ? `฿${formatBaht(billingRates.commonFee)}` : '-'}</span>
+                       </div>
+                     </div>
+
+                     {/* 2. กำหนดวันที่เข้าพักได้ (Ready to Occupy Date - อนุญาตเฉพาะห้องว่างหรือแจ้งย้ายออกเท่านั้น) */}
+                     {(() => {
+                       const isAllowed = formData.status === 'Available' || (editingRoom && (editingRoom.move_out_date || editingRoom.status === 'MovingOut'));
+                       return (
+                         <div className={`p-3.5 rounded-2xl border transition-all ${
+                           isAllowed ? 'bg-secondary/30 border-border/80' : 'bg-secondary/15 border-dashed border-border/60 opacity-70'
+                         } space-y-2`}>
+                           <div className="flex items-center justify-between">
+                             <span className="text-[10px] font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                               <span>📅</span> กำหนดวันที่พร้อมเข้าอยู่ได้
+                             </span>
+                             {isAllowed && formData.ready_to_occupy_date && (
+                               <button
+                                 type="button"
+                                 onClick={() => setFormData({ ...formData, ready_to_occupy_date: '' })}
+                                 className="text-[10px] font-bold text-rose-500 hover:bg-rose-50 px-2 py-0.5 rounded-lg transition-colors cursor-pointer"
+                                 title="ล้างค่าวันที่"
+                               >
+                                 ✕ ล้างค่า
+                               </button>
+                             )}
+                           </div>
+                           {isAllowed ? (
+                             <>
+                               <div>
+                                 <ThaiDatePicker
+                                   aria-label="วันที่ห้องพร้อมเข้าอยู่"
+                                   value={formData.ready_to_occupy_date}
+                                   onChange={(v) => setFormData({ ...formData, ready_to_occupy_date: v })}
+                                   className="w-full px-3 py-2 bg-background border border-border rounded-xl font-bold outline-none text-foreground focus:border-primary transition-all text-xs"
+                                 />
+                               </div>
+                               <p className="text-[10px] text-muted-foreground leading-tight">
+                                 ผู้เช่าจะเริ่มเลือกวันทำสัญญาบนหน้าเว็บได้ตั้งแต่วันนี้เป็นต้นไป (เว้นว่าง = พร้อมอยู่ทันที)
+                               </p>
+                             </>
+                           ) : (
+                             <div className="p-2.5 rounded-xl bg-secondary/50 text-[11px] text-muted-foreground font-bold leading-relaxed">
+                               🔒 ห้องนี้มีสถานะ &quot;{statusText('room', formData.status)}&quot; กำหนดวันพร้อมเข้าอยู่ได้เฉพาะห้องว่าง หรือห้องที่แจ้งย้ายออกเท่านั้น
+                             </div>
+                           )}
+                         </div>
+                       );
+                     })()}
+
+                     {/* Error Alert */}
+                     {formError && (
+                       <p role="alert" className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-bold text-center">
+                         {formError}
+                       </p>
+                     )}
+
+                     {/* 3. ปุ่มการทำงาน (Action Buttons) */}
+                     <div className="flex gap-2.5 pt-2 shrink-0">
+                       <button 
+                         type="button" 
+                         onClick={() => setIsModalOpen(false)} 
+                         className="flex-1 py-2.5 bg-secondary hover:bg-secondary/80 text-foreground font-black rounded-xl transition-all text-xs cursor-pointer"
+                       >
+                         ยกเลิก
+                       </button>
+                       <button 
+                         type="submit" 
+                         disabled={isSubmitting || isCompressing || formNegative || (Number(formData.deposit_amount) + Number(formData.price) > Number(formData.price) * 3)}
+                         className="flex-[2] py-2.5 bg-primary text-white font-black rounded-xl shadow-lg hover:brightness-110 active:scale-95 transition-all text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                       >
+                         {isSubmitting ? (
+                           <>
+                             <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                             <span>กำลังบันทึก...</span>
+                           </>
+                         ) : (
+                           editingRoom ? 'อัปเดตข้อมูล' : 'บันทึกลงฐานข้อมูล'
+                         )}
+                       </button>
+                     </div>
+                   </div>
+                 </div>
                </form>
              </div>
           </div>
         </div>
       )}
 
-      {/* Batch Create Modal */}
-      {isBatchModalOpen && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-300">
-          <div className="bg-card rounded-3xl sm:rounded-[48px] w-full max-w-2xl overflow-hidden shadow-2xl animate-in zoom-in slide-in-from-bottom duration-500 border border-border max-h-[92vh] flex flex-col">
-             <div className="bg-gradient-to-r from-emerald-600 to-teal-700 border-b border-border px-6 py-6 sm:px-10 sm:py-8 text-white relative overflow-hidden shrink-0">
-                <div className="relative z-10 text-center">
-                  <h2 className="text-2xl sm:text-3xl font-black mb-1 tracking-tight">เพิ่มข้อมูลหลายห้อง (Batch)</h2>
-                  <p className="text-white/80 text-[10px] font-black uppercase tracking-[0.25em]">สร้างยูนิตหลายห้องพร้อมกัน เช่น ตึก A ชั้น 1 ห้อง 1-10</p>
+      {/* Walk-in Tenant Modal */}
+      <WalkInTenantModal
+        isOpen={isWalkInOpen}
+        onClose={() => {
+          setIsWalkInOpen(false);
+          setWalkInRoomId(null);
+        }}
+        onSuccess={() => {
+          setIsWalkInOpen(false);
+          setWalkInRoomId(null);
+          if (ownerDormId) fetchRooms(ownerDormId);
+        }}
+        initialRoomId={walkInRoomId}
+      />
+
+      {/* Quick View Tenant Modal */}
+      {selectedTenantRoom && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setSelectedTenantRoom(null)}
+        >
+          <div
+            className="bg-card border border-border w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 text-foreground"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="p-6 bg-gradient-to-br from-blue-500/10 via-primary/5 to-transparent border-b border-border flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-xl font-black shadow-sm">
+                  👤
                 </div>
-             </div>
-             
-             <div className="overflow-y-auto p-5 sm:p-10 custom-scrollbar space-y-6 sm:space-y-8">
-               <form onSubmit={handleBatchSubmit} className="space-y-6 sm:space-y-8">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">ตึก / คำนำหน้า (Building / Prefix)</label>
-                        <input 
-                          type="text" 
-                          value={batchForm.prefix}
-                          onChange={(e) => setBatchForm({...batchForm, prefix: e.target.value})}
-                          className="w-full px-6 py-4 bg-background border border-border rounded-[24px] focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-card outline-none font-black text-foreground text-lg transition-all"
-                          placeholder="เช่น A หรือ ตึก A-"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">ชั้น (Floor)</label>
-                        <input 
-                          type="number" {...NUMBER_INPUT_PROPS} 
-                          required
-                          min={1}
-                          value={batchForm.floor}
-                          onChange={(e) => setBatchForm({...batchForm, floor: parseInt(e.target.value) || 1})}
-                          className="w-full px-6 py-4 bg-background border border-border rounded-[24px] focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-card outline-none font-black text-foreground text-lg transition-all"
-                        />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">เลขห้องเริ่มต้น (Start)</label>
-                        <input 
-                          type="number" {...NUMBER_INPUT_PROPS} 
-                          required
-                          min={1}
-                          value={batchForm.startRoom}
-                          onChange={(e) => setBatchForm({...batchForm, startRoom: parseInt(e.target.value) || 1})}
-                          className="w-full px-6 py-4 bg-background border border-border rounded-[24px] focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-card outline-none font-black text-foreground text-lg transition-all"
-                          placeholder="1"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">เลขห้องสิ้นสุด (End)</label>
-                        <input 
-                          type="number" {...NUMBER_INPUT_PROPS} 
-                          required
-                          min={1}
-                          value={batchForm.endRoom}
-                          onChange={(e) => setBatchForm({...batchForm, endRoom: parseInt(e.target.value) || 1})}
-                          className="w-full px-6 py-4 bg-background border border-border rounded-[24px] focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 focus:bg-card outline-none font-black text-foreground text-lg transition-all"
-                          placeholder="10"
-                        />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">รูปแบบการสร้างเลขห้อง (Format Pattern)</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-                      {[
-                        { id: 'prefix_floor_num', label: 'ตึก + ชั้น + เลขห้อง', example: `${batchForm.prefix}${batchForm.floor}01` },
-                        { id: 'prefix_num', label: 'ตึก + เลขห้องตรงๆ', example: `${batchForm.prefix}${batchForm.startRoom}` },
-                        { id: 'prefix_floor_dash', label: 'ตึก + ชั้น - เลขห้อง', example: `${batchForm.prefix}${batchForm.floor}-01` },
-                      ].map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setBatchForm({...batchForm, pattern: p.id})}
-                          className={`p-3.5 sm:p-4 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
-                            batchForm.pattern === p.id 
-                            ? 'bg-emerald-500/10 border-emerald-500 text-white' 
-                            : 'bg-secondary border-border text-muted-foreground hover:text-foreground hover:bg-secondary/80'
-                          }`}
-                        >
-                          <span className="text-xs font-bold">{p.label}</span>
-                          <span className="text-[10px] text-emerald-400 font-mono font-bold">เช่น {p.example}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">ประเภท (Type)</label>
-                        <select 
-                            value={batchForm.room_type}
-                            onChange={(e) => {
-                              const newType = e.target.value;
-                              setBatchForm({
-                                ...batchForm,
-                                room_type: newType,
-                                amenities: itemsForRoomType(newType).map((it) => it.name)
-                              });
-                            }}
-                            className="w-full px-6 py-4 bg-background border border-border rounded-[24px] font-black outline-none text-foreground transition-all focus:bg-card cursor-pointer"
-                        >
-                            {ROOM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                            {batchForm.room_type && !ROOM_TYPES.some((t) => t.value === batchForm.room_type) && <option value={batchForm.room_type}>{batchForm.room_type}</option>}
-                        </select>
-                    </div>
-                    <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">สถานะเริ่มต้น</label>
-                        <select 
-                            value={batchForm.status}
-                            onChange={(e) => setBatchForm({...batchForm, status: e.target.value})}
-                            className="w-full px-6 py-4 bg-background border border-border rounded-[24px] font-black outline-none text-foreground focus:bg-card cursor-pointer"
-                        >
-                            <option value="Available">ว่าง</option>
-                            <option value="Maintenance">ปิดปรับปรุง</option>
-                        </select>
-                    </div>
-                  </div>
-
-                  {/* Batch Room Items / Furniture Manager */}
-                  <div className="p-4 sm:p-5 rounded-3xl bg-secondary/40 border border-border space-y-3" data-batch-room-items>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-foreground flex items-center gap-1.5">
-                          <span>🛋️</span> ของในห้องสำหรับทุกห้องที่สร้าง ({batchForm.amenities?.length || 0} รายการ)
-                        </span>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
-                          คลิก ✕ เพื่อนำของออก หรือพิมพ์เพิ่มของที่มีในห้องชุดนี้ได้
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setBatchForm({ ...batchForm, amenities: itemsForRoomType(batchForm.room_type).map((it) => it.name) })}
-                        className="text-[10px] font-bold text-emerald-500 hover:underline self-start sm:self-auto cursor-pointer"
-                      >
-                        🔄 รีเซ็ตตามประเภทห้อง
-                      </button>
-                    </div>
-
-                    {/* Item chips */}
-                    <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-1 custom-scrollbar">
-                      {batchForm.amenities?.map((item, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-background border border-border text-foreground shadow-2xs group hover:border-emerald-500/40 transition-all"
-                        >
-                          <span>✓ {item}</span>
-                          <button
-                            type="button"
-                            onClick={() => setBatchForm({ ...batchForm, amenities: batchForm.amenities.filter((_, i) => i !== idx) })}
-                            className="text-muted-foreground hover:text-rose-500 rounded-full w-3.5 h-3.5 flex items-center justify-center text-[10px] transition-colors cursor-pointer"
-                            title={`ลบ ${item}`}
-                          >
-                            ✕
-                          </button>
-                        </span>
-                      ))}
-                      {(!batchForm.amenities || batchForm.amenities.length === 0) && (
-                        <p className="text-xs text-muted-foreground italic py-1">ไม่มีของในห้อง (สามารถพิมพ์เพิ่มด้านล่างได้)</p>
-                      )}
-                    </div>
-
-                    {/* Add custom item */}
-                    <div className="flex items-center gap-2 pt-1 border-t border-border/40">
-                      <input
-                        type="text"
-                        placeholder="+ เพิ่มของในห้องชุดนี้ (เช่น ไมโครเวฟ, ตู้เย็น, โซฟา...)"
-                        value={newBatchItem}
-                        onChange={(e) => setNewBatchItem(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const trimmed = newBatchItem.trim();
-                            if (trimmed && !batchForm.amenities.includes(trimmed)) {
-                              setBatchForm({ ...batchForm, amenities: [...batchForm.amenities, trimmed] });
-                              setNewBatchItem('');
-                            }
-                          }
-                        }}
-                        className="flex-1 px-3.5 py-2 bg-background border border-border rounded-xl text-xs font-bold text-foreground outline-none focus:border-emerald-500 transition-all"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const trimmed = newBatchItem.trim();
-                          if (trimmed && !batchForm.amenities.includes(trimmed)) {
-                            setBatchForm({ ...batchForm, amenities: [...batchForm.amenities, trimmed] });
-                            setNewBatchItem('');
-                          }
-                        }}
-                        className="px-3.5 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 border border-emerald-500/20 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0"
-                      >
-                        + เพิ่ม
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Batch Pricing & Fees */}
-                  <div className="bg-emerald-500/10 p-5 rounded-3xl border border-emerald-500/20 space-y-4">
-                    <span className="text-[10px] font-black text-emerald-400 uppercase tracking-widest block">
-                      💵 อัตราค่าเช่าและค่าบริการสำหรับทุกห้องที่สร้าง
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-base">ห้อง {selectedTenantRoom.room_number}</span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 bg-blue-500/10 text-blue-600 border border-blue-500/20 rounded-full">
+                      ผู้เช่าปัจจุบัน
                     </span>
-
-                    <div className="space-y-2">
-                      <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1 text-center">ราคาเช่ารายเดือนทุกห้อง (Rental Price)</label>
-                      <div className="relative group max-w-xs mx-auto">
-                          <span className="absolute left-6 top-1/2 -translate-y-1/2 text-2xl font-black text-muted-foreground group-focus-within:scale-110 transition-transform">฿</span>
-                          <input 
-                            type="number" {...NUMBER_INPUT_PROPS} 
-                            required
-                            value={batchForm.price}
-                            onChange={(e) => {
-                              const p = parseFloat(e.target.value) || 0;
-                              const maxDep = p * 2;
-                              const newDep = (!batchForm.deposit_amount || batchForm.deposit_amount === batchForm.price * 2 || batchForm.deposit_amount === 3000)
-                                ? maxDep
-                                : Math.min(batchForm.deposit_amount, maxDep);
-                              setBatchForm({ ...batchForm, price: p, deposit_amount: newDep });
-                            }}
-                            className="w-full pl-14 pr-6 py-4 bg-white/5 border border-emerald-500/40 rounded-[24px] font-black outline-none text-foreground text-2xl text-center focus:ring-4 focus:ring-emerald-500/10 focus:bg-card transition-all"
-                          />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                      <div className="space-y-1.5 sm:col-span-2">
-                        <div className="flex justify-between items-center">
-                          <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">
-                            🛡️ เงินประกัน (Deposit)
-                          </label>
-                          <span className="text-[10px] text-muted-foreground font-bold">
-                            สูงสุด ฿{(batchForm.price * 2).toLocaleString()} (รวมล่วงหน้าไม่เกิน 3 เท่า)
-                          </span>
-                        </div>
-                        <div className="relative">
-                          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-muted-foreground">฿</span>
-                          <input 
-                            type="number" {...NUMBER_INPUT_PROPS} 
-                            value={batchForm.deposit_amount}
-                            onChange={(e) => setBatchForm({...batchForm, deposit_amount: parseFloat(e.target.value) || 0})}
-                            className={`w-full pl-8 pr-3 py-3 bg-background border rounded-2xl font-bold text-foreground text-sm outline-none transition-all ${
-                              batchForm.deposit_amount + batchForm.price > batchForm.price * 3
-                                ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/30'
-                                : 'border-border focus:ring-2 focus:ring-emerald-500/30'
-                            }`}
-                            placeholder="3000"
-                          />
-                        </div>
-
-                        {/* Preset calculation buttons */}
-                        <div className="flex items-center gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => setBatchForm({ ...batchForm, deposit_amount: batchForm.price })}
-                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
-                          >
-                            1 เท่า (฿{batchForm.price.toLocaleString()})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBatchForm({ ...batchForm, deposit_amount: batchForm.price * 2 })}
-                            className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 border border-emerald-500/20 transition-all cursor-pointer"
-                          >
-                            2 เท่า (฿{(batchForm.price * 2).toLocaleString()}) [แนะนำ]
-                          </button>
-                        </div>
-
-                        {batchForm.deposit_amount + batchForm.price > batchForm.price * 3 ? (
-                          <p className="text-[10px] text-rose-600 font-bold mt-1">
-                            ⚠️ เงินประกัน ฿{batchForm.deposit_amount.toLocaleString()} + ค่าเช่าล่วงหน้า ฿{batchForm.price.toLocaleString()} เกิน 3 เท่าของค่าเช่า (สูงสุดไม่เกิน ฿{(batchForm.price * 2).toLocaleString()})
-                          </p>
-                        ) : (
-                          <p className="text-[10px] text-emerald-600 font-bold mt-1">
-                            ✓ ถูกต้องตามกฎหมาย สคบ. (รวมค่าเช่าล่วงหน้า 1 เดือน = ฿{(batchForm.deposit_amount + batchForm.price).toLocaleString()} ไม่เกิน 3 เท่า)
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5 sm:col-span-1">
-                        <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest ml-1">
-                          💧 น้ำ / 🧹 ส่วนกลาง
-                        </label>
-                        <div className="px-3 py-2.5 bg-background border border-border rounded-2xl text-[11px] font-bold text-muted-foreground leading-tight">
-                          น้ำ {billingRates ? `฿${formatBaht(billingRates.waterPerPerson)}` : '-'} · ส่วนกลาง {billingRates ? `฿${formatBaht(billingRates.commonFee)}` : '-'}
-                        </div>
-                      </div>
-                    </div>
                   </div>
+                  <h3 className="text-lg font-black text-foreground mt-0.5">{selectedTenantRoom.tenant_name || 'ไม่ระบุชื่อ'}</h3>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedTenantRoom(null)}
+                className="w-8 h-8 rounded-full bg-secondary hover:bg-secondary/80 border border-border flex items-center justify-center text-muted-foreground hover:text-foreground text-sm font-bold transition-all cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
 
-                  {/* Live Preview Box */}
-                  <div className="bg-white/5 p-6 rounded-3xl border border-border space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                        ตัวอย่างห้องที่จะถูกเพิ่ม (Preview)
-                      </span>
-                      <span className="text-xs font-black text-white bg-emerald-600/30 border border-emerald-500/40 px-3 py-1 rounded-full">
-                        รวม {getGeneratedRoomNumbers().length} ห้อง
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto custom-scrollbar pt-1">
-                      {getGeneratedRoomNumbers().map((num, idx) => (
-                        <span key={idx} className="px-3 py-1.5 bg-card border border-emerald-500/30 text-emerald-300 font-mono text-xs font-bold rounded-xl shadow-sm">
-                          {num}
-                        </span>
-                      ))}
-                    </div>
+            {/* Details */}
+            <div className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-secondary/30 border border-border">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">เบอร์โทรศัพท์</span>
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="font-mono font-bold text-foreground text-sm">{selectedTenantRoom.tenant_phone || '-'}</span>
+                    {selectedTenantRoom.tenant_phone && (
+                      <a
+                        href={`tel:${selectedTenantRoom.tenant_phone}`}
+                        className="px-2 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-[10px] font-bold transition-all shadow-2xs"
+                      >
+                        📞 โทร
+                      </a>
+                    )}
                   </div>
+                </div>
 
-                  <div className="flex gap-4 pt-4 shrink-0">
-                    <button 
-                      type="button" 
-                      onClick={() => setIsBatchModalOpen(false)} 
-                      className="flex-1 py-4 text-muted-foreground font-black hover:bg-secondary rounded-[24px] transition-all text-sm"
-                    >
-                      ยกเลิก
-                    </button>
-                    <button 
-                      type="submit" 
-                      disabled={batchLoading || batchNegative || getGeneratedRoomNumbers().length === 0}
-                      className="flex-[2] py-4 bg-emerald-600 text-white font-black rounded-[24px] shadow-xl hover:bg-emerald-500 active:scale-95 transition-all disabled:opacity-50 text-sm flex items-center justify-center gap-2"
-                    >
-                      {batchLoading ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          <span>กำลังบันทึกข้อมูล...</span>
-                        </>
-                      ) : (
-                        `สร้างห้องพักทั้งหมด (${getGeneratedRoomNumbers().length} ห้อง)`
-                      )}
-                    </button>
+                <div className="p-3.5 rounded-2xl bg-secondary/30 border border-border">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-1">อีเมลผู้เช่า</span>
+                  <span className="font-mono font-medium text-foreground truncate block mt-1" title={selectedTenantRoom.tenant_email || ''}>
+                    {selectedTenantRoom.tenant_email || '-'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-secondary/20 border border-border space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">ประเภทห้อง:</span>
+                  <span className="font-bold text-foreground">{roomTypeLabel(selectedTenantRoom.room_type)} (ชั้น {selectedTenantRoom.floor})</span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">ค่าเช่ารายเดือน:</span>
+                  <span className="font-mono font-bold text-foreground">฿{Number(selectedTenantRoom.price).toLocaleString()} / เดือน</span>
+                </div>
+                {selectedTenantRoom.contract_start_date && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">วันเริ่มต้นสัญญา:</span>
+                    <span className="font-medium text-foreground">{thaiDate(String(selectedTenantRoom.contract_start_date).slice(0, 10))}</span>
                   </div>
-               </form>
-             </div>
+                )}
+                {selectedTenantRoom.contract_end_date && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">วันสิ้นสุดสัญญา:</span>
+                    <span className="font-bold text-blue-600 dark:text-blue-400">{thaiDate(String(selectedTenantRoom.contract_end_date).slice(0, 10))}</span>
+                  </div>
+                )}
+                {selectedTenantRoom.contract_deposit && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">เงินประกันสัญญา:</span>
+                    <span className="font-mono font-bold text-foreground">฿{Number(selectedTenantRoom.contract_deposit).toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2 pt-2">
+                {selectedTenantRoom.tenant_email && (
+                  <a
+                    href={`/owner/chat?user=${selectedTenantRoom.tenant_email}`}
+                    className="flex-1 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-center font-bold text-xs shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>💬</span>
+                    <span>แชทกับลูกหอ</span>
+                  </a>
+                )}
+                {selectedTenantRoom.contract_id ? (
+                  <a
+                    href={`/contract-print/${selectedTenantRoom.contract_id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-2.5 px-3 bg-secondary hover:bg-secondary/80 text-foreground border border-border rounded-xl text-center font-bold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>📄</span>
+                    <span>ดูสัญญาเช่า</span>
+                  </a>
+                ) : null}
+              </div>
+            </div>
           </div>
         </div>
       )}
+
     </div>
   );
 }

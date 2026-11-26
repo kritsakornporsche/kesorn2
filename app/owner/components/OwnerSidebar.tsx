@@ -51,7 +51,7 @@ const navSections = [
 export default function OwnerSidebar({ isOpen, onClose }: OwnerSidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(true);
   const [badgeCounts, setBadgeCounts] = useState<{ [key: string]: number }>({});
 
   useEffect(() => {
@@ -107,22 +107,43 @@ export default function OwnerSidebar({ isOpen, onClose }: OwnerSidebarProps) {
 
   const NavContent = (
     <div className="flex flex-col h-full bg-white text-slate-800 border-r border-slate-200 transition-all duration-300 select-none shadow-xs">
-      {/* Clean Sidebar Top & Collapse Toggle */}
-      <div className={`p-3 border-b border-slate-100 flex items-center shrink-0 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
-        {!isCollapsed && (
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 px-1">
-            เมนูหลัก
-          </span>
+      {/* Clean Sidebar Top: Logo & Collapse Toggle */}
+      <div className={`h-16 border-b border-slate-100 flex items-center shrink-0 ${isCollapsed ? 'justify-center px-1' : 'justify-between px-3'}`}>
+        {!isCollapsed ? (
+          <>
+            <Link href="/owner" className="flex items-center gap-2.5 overflow-hidden">
+              <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shadow-xs shrink-0 text-base font-bold">
+                🏢
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-black text-slate-900 tracking-tight text-sm leading-tight truncate">
+                  หอพักเกษร 2
+                </h2>
+                <span className="text-[9px] font-black text-primary uppercase tracking-wider block">
+                  Owner Portal
+                </span>
+              </div>
+            </Link>
+            <button
+              onClick={toggleCollapse}
+              className="hidden lg:flex w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 items-center justify-center text-xs transition-colors cursor-pointer"
+              title="พับเก็บแถบเมนู (Collapse)"
+            >
+              ◀
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={toggleCollapse}
+            className="w-10 h-10 rounded-xl bg-primary hover:brightness-110 text-white flex items-center justify-center shadow-xs text-lg transition-all cursor-pointer relative group"
+            title="คลิกเพื่อขยายแถบเมนู (Expand)"
+          >
+            🏢
+            <span className="absolute -bottom-1 -right-1 w-4 h-4 bg-white text-slate-700 border border-slate-200 rounded-full flex items-center justify-center text-[8px] font-black shadow-xs">
+              ▶
+            </span>
+          </button>
         )}
-
-        {/* Desktop Collapse Toggle Button */}
-        <button
-          onClick={toggleCollapse}
-          className="hidden lg:flex w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 items-center justify-center text-xs transition-colors cursor-pointer"
-          title={isCollapsed ? 'ขยายแถบเมนู (Expand)' : 'พับเก็บแถบเมนู (Collapse)'}
-        >
-          {isCollapsed ? '▶' : '◀'}
-        </button>
       </div>
 
       {/* Standalone Dashboard Link (Top of sidebar) */}

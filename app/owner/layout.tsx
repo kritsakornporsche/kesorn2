@@ -24,13 +24,13 @@ export default async function OwnerLayout({
   }
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-background text-foreground font-sans overflow-hidden">
-      {/* 1. Full-width Top Navbar */}
-      <OwnerNavbar role={user.role} />
+    <div className="flex h-screen w-screen bg-background text-foreground font-sans overflow-hidden">
+      {/* 1. Persistent Desktop Sidebar (Full Height 100vh) */}
+      <OwnerSidebar />
 
-      {/* 2. Below Navbar: Persistent Desktop Sidebar (hidden on mobile) + Main Content Area */}
-      <div className="flex flex-1 overflow-hidden relative">
-        <OwnerSidebar />
+      {/* 2. Main Content Column: Single Topbar + Page Content */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
+        <OwnerNavbar role={user.role} />
         <main className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden relative bg-background text-foreground pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-6 scrollbar-thin scrollbar-thumb-white/10 scrollbar-track-transparent">
           {children}
         </main>

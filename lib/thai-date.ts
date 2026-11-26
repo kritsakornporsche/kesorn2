@@ -39,9 +39,10 @@ export function addMonths(v: string, n: number): string {
 export const leaseEnd = (start: string, months: number) => addDays(addMonths(start, months), -1);
 
 /** "1 ธ.ค. 2569" (short) / "1 ธันวาคม 2569" (long) */
-export function thaiDate(v: string | null | undefined, long = false): string {
-  if (!isYmd(v)) return '';
-  const d = fromYmd(v);
+export function thaiDate(v: string | Date | null | undefined, long = false): string {
+  const ymd = ymdTh(v);
+  if (!isYmd(ymd)) return '';
+  const d = fromYmd(ymd);
   return `${d.getUTCDate()} ${(long ? TH_MONTHS : TH_MONTHS_SHORT)[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
 }
 

@@ -7,6 +7,7 @@ import { capCheck, depositFor, ratesForRoom, type Rates } from '@/lib/billing';
 import { isTestRoom } from '@/lib/test-rooms';
 import { mapEmbedUrl, resolveMapUrl } from '@/lib/maps';
 import { badRoomNumber, roomStatusFor } from '@/lib/room-fields';
+import { ymdTh } from '@/lib/thai-date';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -35,6 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         dp.electricity_rate,
         dp.common_fee,
         COALESCE(r.deposit_amount, 3000.00) as deposit_amount,
+        COALESCE(r.booking_fee, 1000.00) as booking_fee,
         dp.pet_friendly,
         dp.has_parking,
         dp.has_air_con,
@@ -96,7 +98,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const resolvedParams = await params;
     const id = resolvedParams.id;
     const body = await request.json();
-    const { room_number, room_type, price, status, floor, image_url, deposit_amount, amenities, ready_to_occupy_date } = body;
+    const { room_number, room_type, price, status, floor, image_url, deposit_amount, booking_fee, amenities, ready_to_occupy_date } = body;
 
     if (!id || !room_number || !room_type || price === undefined) {
       return NextResponse.json({ success: false, message: 'Missing required fields' }, { status: 400 });
@@ -110,7 +112,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const sql = getDormDbFromSession(session);
 
     // commit 28a: status — a free room "ว่าง" / "ปิดปรับปรุง" only; a status from a contract cannot be changed by hand
-    const currentRow = await sql`SELECT status FROM rooms WHERE id = ${id} LIMIT 1`;
+    const currentRow = await sql`SELECT status, deposit_amount, booking_fee FROM rooms WHERE id = ${id} LIMIT 1`;
     if (currentRow.length === 0) {
       return NextResponse.json({ success: false, message: 'Room not found' }, { status: 404 });
     }
@@ -124,6 +126,13 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     const deposit = deposit_amount !== undefined && deposit_amount !== null && deposit_amount !== '' ? parseFloat(deposit_amount) : 3000;
+    const fee = booking_fee !== undefined && booking_fee !== null && booking_fee !== '' ? parseFloat(booking_fee) : (currentRow[0].booking_fee !== null ? parseFloat(currentRow[0].booking_fee) : 1000);
+    if (fee < 0) {
+      return NextResponse.json({ success: false, message: 'ค่าจองต้องไม่น้อยกว่า 0 บาท' }, { status: 400 });
+    }
+    if (fee > deposit) {
+      return NextResponse.json({ success: false, message: 'ค่าจองต้องไม่เกินเงินประกันสัญญา' }, { status: 400 });
+    }
 
     // Deposit + first month's rent paid in advance may be at most 3 months of rent
     const cap = capCheck(Number(price), depositFor({ room_number, deposit_amount: deposit }));
@@ -136,10 +145,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       amenitiesStr = typeof amenities === 'string' ? amenities : JSON.stringify(amenities);
     }
 
-    const rawReady = ready_to_occupy_date ? String(ready_to_occupy_date).trim().slice(0, 10) : null;
+    const rawReady = ymdTh(ready_to_occupy_date);
     const readyDate = rawReady && /^\d{4}-\d{2}-\d{2}$/.test(rawReady) ? rawReady : null;
-
-
 
     await sql`
       UPDATE rooms 
@@ -150,6 +157,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
           floor = ${floor}, 
           image_url = ${image_url || null},
           deposit_amount = ${deposit},
+          booking_fee = ${fee},
           amenities = ${amenitiesStr},
           ready_to_occupy_date = ${readyDate}
       WHERE id = ${id}
@@ -168,37 +176,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const session = await auth();
-    const userRole = (session?.user as any)?.role;
-    if (!session || !['owner', 'manager', 'researcher'].includes(userRole)) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
-    }
-
-    const resolvedParams = await params;
-    const id = resolvedParams.id;
-
-    if (!id) {
-      return NextResponse.json({ success: false, message: 'Room ID is required' }, { status: 400 });
-    }
-
-    const sql = getDormDbFromSession(session);
-    
-    // Check if room has active contracts, bills, or readings
-    const relatedContracts = await sql`SELECT id FROM contracts WHERE room_id = ${id} LIMIT 1`;
-    const relatedTenants = await sql`SELECT id FROM tenants WHERE room_id = ${id} LIMIT 1`;
-    if (relatedContracts.length > 0 || relatedTenants.length > 0) {
-      return NextResponse.json({
-        success: false,
-        message: 'ไม่สามารถลบห้องพักนี้ได้เนื่องจากมีข้อมูลสัญญาเช่าหรือผู้เช่าผูกอยู่ กรุณาปรับสถานะห้องเป็นปิดปรับปรุง (Maintenance) แทน'
-      }, { status: 400 });
-    }
-
-    await sql`DELETE FROM rooms WHERE id = ${id}`;
-
-    return NextResponse.json({ success: true, message: 'Room deleted successfully' }, { status: 200 });
-  } catch (error: any) {
-    console.error('Error deleting room:', error);
-    return NextResponse.json({ success: false, message: 'Failed to delete room', error: error.message }, { status: 500 });
-  }
+  return NextResponse.json({
+    success: false,
+    error: 'dorm_fixed_rooms',
+    message: 'หอพักกำหนดห้องพักไว้คงที่ 20 ห้อง ไม่อนุญาตให้ลบห้องพัก'
+  }, { status: 403 });
 }

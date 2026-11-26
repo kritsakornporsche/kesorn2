@@ -124,8 +124,8 @@ export default function RoomBookingPage({ params }: { params: Promise<{ id: stri
   const isRoomAvailable = isAvailable || isMovingOut;
 
   // Calculate minimum available date (availableFromDate / minStartDate)
-  const rawReady = room?.ready_to_occupy_date ? String(room.ready_to_occupy_date).slice(0, 10) : '';
-  const rawMoveOut = room?.move_out_date ? addDays(String(room.move_out_date).slice(0, 10), 1) : '';
+  const rawReady = ymdTh(room?.ready_to_occupy_date);
+  const rawMoveOut = room?.move_out_date ? addDays(ymdTh(room.move_out_date), 1) : '';
   const today = todayTh();
   const minStartDate = [today, rawReady, rawMoveOut].filter(Boolean).sort().pop() || today;
 
@@ -177,10 +177,10 @@ export default function RoomBookingPage({ params }: { params: Promise<{ id: stri
   }, [sessionStatus, session]);
 
   useEffect(() => {
-    if (sessionStatus === 'unauthenticated' && step > 1) {
+    if (sessionStatus === 'unauthenticated') {
       router.push(`/signin?callbackUrl=${encodeURIComponent(window.location.pathname)}`);
     }
-  }, [step, sessionStatus, router]);
+  }, [sessionStatus, router]);
 
   // Fetch saved progress on mount (only if room is available)
   useEffect(() => {
@@ -526,9 +526,11 @@ export default function RoomBookingPage({ params }: { params: Promise<{ id: stri
               <div className="bg-card border border-border rounded-3xl p-6 shadow-lg space-y-4 animate-in fade-in duration-300">
                 <div className="flex items-center justify-between border-b border-border/50 pb-3">
                   <h2 className="text-lg font-black tracking-tight">ยืนยันข้อมูลและวันเข้าพัก</h2>
-                  <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
-                    ✓ ดึงข้อมูลโปรไฟล์แล้ว
-                  </span>
+                  {sessionStatus === 'authenticated' && Boolean(bookingData.phone) && (
+                    <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+                      ✓ ดึงข้อมูลโปรไฟล์แล้ว
+                    </span>
+                  )}
                 </div>
 
                 {/* 1-Row Compact Tenant Info */}
@@ -566,7 +568,7 @@ export default function RoomBookingPage({ params }: { params: Promise<{ id: stri
                   )}
                 </div>
 
-                {/* Lease Period & Compact Shortcuts (3, 6, 9, 12 months) */}
+                {/* Lease Period & Lease Month Bar (3 to 12 months) */}
                 <div className="p-3.5 bg-secondary/40 rounded-2xl border border-border/70 space-y-2.5">
                   {minStartDate > today && (
                     <div className="text-[11px] font-bold text-amber-500 bg-amber-500/10 border border-amber-500/20 px-3 py-1.5 rounded-xl">
@@ -575,33 +577,19 @@ export default function RoomBookingPage({ params }: { params: Promise<{ id: stri
                   )}
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground">ระยะเวลาสัญญา</span>
-                    <div className="flex items-center gap-1">
-                      {[3, 6, 9, 12].map((m) => {
-                        const curMonths = detectLeaseMonths(bookingData.start_date ?? '', bookingData.end_date ?? '');
-                        const active = curMonths === m;
-                        return (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => {
-                              if (bookingData.start_date) {
-                                setBookingData((prev) => ({ ...prev, end_date: leaseEnd(prev.start_date, m) }));
-                              }
-                            }}
-                            className={`px-2.5 py-0.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              active
-                                ? 'bg-primary text-white shadow-xs'
-                                : 'bg-background hover:bg-muted text-muted-foreground border border-border'
-                            }`}
-                          >
-                            {m} เดือน
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <span className="text-xs font-black text-primary">
+                      {detectLeaseMonths(bookingData.start_date ?? '', bookingData.end_date ?? '')} เดือน
+                    </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+                  {/* 🎚️ Interactive Lease Month Bar (Slider + 3-12 Months Segmented Buttons) */}
+                  <LeaseMonthBar
+                    start={bookingData.start_date ?? todayTh()}
+                    end={bookingData.end_date}
+                    onEnd={(newEnd) => setBookingData((prev) => ({ ...prev, end_date: newEnd }))}
+                  />
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-border/40">
                     <div className="space-y-1">
                       <span className="text-[10px] font-bold text-muted-foreground block">วันเริ่มเข้าอยู่</span>
                       <ThaiDatePicker

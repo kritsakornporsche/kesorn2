@@ -71,6 +71,8 @@ export async function POST(request: Request) {
           else redirectUrl = '/keeper';
         } else if (effectiveRole === 'researcher' || user.sub_role === 'researcher2') {
           redirectUrl = '/researcher';
+        } else if (effectiveRole === 'guest') {
+          redirectUrl = '/guest';
         }
 
         return NextResponse.json({

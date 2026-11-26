@@ -7,7 +7,7 @@
 //    contracts, rooms) are still shown, with a "ทดสอบ" badge
 // Every check goes through isTestRoom() here.
 
-export const TEST_ROOM_NUMBERS = ['T01', 'TC01'];
+export const TEST_ROOM_NUMBERS = ['T01', 'TC01', '1'];
 
 /** Whether a room number is a test room. */
 export function isTestRoom(roomNumber: string | null | undefined): boolean {

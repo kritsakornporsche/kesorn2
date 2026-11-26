@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { PHONE_INPUT_PROPS, phoneDigits } from '@/lib/phone';
+import PartyFields from '@/components/PartyFields';
+import { EMPTY_PARTY, joinName, type PartyValue } from '@/lib/contract-party';
 
 export default function ProfilePage() {
   const { data: session, status, update } = useSession();
@@ -21,8 +23,10 @@ export default function ProfilePage() {
     bio: '',
     image_url: '',
     password: '',
-    role: ''
+    role: '',
+    parent_phone: ''
   });
+  const [partyData, setPartyData] = useState<PartyValue>({ ...EMPTY_PARTY });
 
   const [message, setMessage] = useState({ text: '', type: '' });
 
@@ -38,11 +42,14 @@ export default function ProfilePage() {
     try {
       const res = await fetch('/api/user/profile');
       const json = await res.json();
-      if (json.success) {
+      if (json.success && json.data) {
         setFormData({
           ...json.data,
           password: '' // Don't show password
         });
+        if (json.data.party) {
+          setPartyData({ ...EMPTY_PARTY, ...json.data.party });
+        }
       }
     } catch (err) {
       console.error('Fetch profile error:', err);
@@ -57,16 +64,21 @@ export default function ProfilePage() {
     setMessage({ text: '', type: '' });
 
     try {
+      const payload = {
+        ...formData,
+        party: partyData,
+        name: joinName(partyData) || formData.name
+      };
       const res = await fetch('/api/user/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (json.success) {
         setMessage({ text: 'บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว', type: 'success' });
         // Update session name if it changed
-        await update({ name: formData.name });
+        await update({ name: payload.name });
       } else {
         setMessage({ text: json.message, type: 'error' });
       }
@@ -192,6 +204,26 @@ export default function ProfilePage() {
                     onChange={(e) => setFormData({...formData, image_url: e.target.value})}
                     placeholder="https://example.com/photo.jpg"
                     className="w-full bg-background border border-border rounded-2xl px-5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground"
+                  />
+                </div>
+              </div>
+
+              {/* ที่อยู่ตามบัตรประชาชน / ข้อมูลทำสัญญา */}
+              <div className="pt-2 border-t border-border/60 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-[10px] font-black uppercase tracking-[0.1em] text-[#A08D74] px-1 flex items-center gap-1.5">
+                    <span>🏠</span> ที่อยู่ตามบัตรประชาชน / ทะเบียนบ้าน
+                  </label>
+                </div>
+                <div className="p-4 bg-background/50 rounded-2xl border border-border/60">
+                  <PartyFields
+                    value={partyData}
+                    onChange={(next) => {
+                      setPartyData(next);
+                      const joined = joinName(next);
+                      if (joined) setFormData((prev) => ({ ...prev, name: joined }));
+                    }}
+                    inputClass="w-full bg-background border border-border rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 text-foreground"
                   />
                 </div>
               </div>

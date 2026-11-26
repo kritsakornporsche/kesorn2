@@ -50,16 +50,15 @@ export default function MetersOverviewPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [togglingRelayRoom, setTogglingRelayRoom] = useState<string | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   };
 
-  const fetchSummary = async () => {
+  const fetchSummary = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [sumRes, iotRes] = await Promise.all([
         fetch('/api/owner/meters/summary'),
         fetch('/api/features/iot-meter').catch(() => null),
@@ -88,9 +87,9 @@ export default function MetersOverviewPage() {
           const iot = iotRoomsMap.get(roomKey);
 
           const isOnline = iot ? (iot.esp32Meta?.espStatus === 'ONLINE' || iot.esp32Meta?.isHardwareConnected === true) : false;
-          const powerWatt = iot ? Number(iot.activePowerWatt || 0) : 0;
-          const volt = iot ? Number(iot.voltage || 220) : 220;
-          const amp = iot ? Number(iot.current || 0) : 0;
+          const powerWatt = iot ? (isOnline ? Number(iot.activePowerWatt || 0) : 0) : 0;
+          const volt = iot ? (isOnline ? Number(iot.voltage || 220) : 0) : 0;
+          const amp = iot ? (isOnline ? Number(iot.current || 0) : 0) : 0;
           const relay = (iot?.relayState === 'OFF' ? 'OFF' : 'ON') as 'ON' | 'OFF';
           const kwh = iot ? Number(iot.currentMeterKwh ?? r.latest_reading ?? 0) : (r.latest_reading !== null ? Number(r.latest_reading) : null);
 
@@ -116,9 +115,9 @@ export default function MetersOverviewPage() {
       }
     } catch (e) {
       console.error('Fetch meters error:', e);
-      showToast('ไม่สามารถโหลดข้อมูลมิเตอร์ได้', 'error');
+      if (!silent) showToast('ไม่สามารถโหลดข้อมูลมิเตอร์ได้', 'error');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -127,40 +126,13 @@ export default function MetersOverviewPage() {
       router.push('/signin?callbackUrl=/owner/meters');
       return;
     }
-    fetchSummary();
+    fetchSummary(false);
+    // Real-time polling every 4 seconds to sync online/offline and watt readings
+    const interval = setInterval(() => {
+      fetchSummary(true);
+    }, 4000);
+    return () => clearInterval(interval);
   }, [authStatus, router]);
-
-  // Handle Relay Switch
-  const handleToggleRelay = async (roomNumber: string, currentState: 'ON' | 'OFF') => {
-    const nextState = currentState === 'ON' ? 'OFF' : 'ON';
-    setTogglingRelayRoom(roomNumber);
-    try {
-      const res = await fetch('/api/features/iot-meter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'set_relay',
-          roomNumber,
-          targetState: nextState,
-        }),
-      });
-      const d = await res.json();
-      if (d.success) {
-        showToast(`⚡ ห้อง ${roomNumber}: สั่ง${nextState === 'ON' ? 'จ่ายไฟ' : 'ตัดไฟ'} เรียบร้อยแล้ว`, 'success');
-        setRooms((prev) =>
-          prev.map((r) =>
-            r.room_number === roomNumber ? { ...r, relayState: nextState } : r
-          )
-        );
-      } else {
-        showToast(d.message || 'สั่งสวิตช์ไม่สำเร็จ', 'error');
-      }
-    } catch (err: any) {
-      showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
-    } finally {
-      setTogglingRelayRoom(null);
-    }
-  };
 
   // Sync All ESP32 Smart Meters
   const handleSyncSmartMeter = async () => {
@@ -231,7 +203,6 @@ export default function MetersOverviewPage() {
   const totalRoomsCount = rooms.length;
   const onlineCount = rooms.filter((r) => r.iotOnline).length;
   const offlineCount = totalRoomsCount - onlineCount;
-  const relayOnCount = rooms.filter((r) => r.relayState === 'ON').length;
   const totalBuildingWatt = rooms.reduce((sum, r) => sum + (r.activePowerWatt || 0), 0);
   const totalBuildingKw = (totalBuildingWatt / 1000).toFixed(2);
   const vacantLoadCount = rooms.filter((r) => r.isVacantWithLoad).length;
@@ -259,7 +230,7 @@ export default function MetersOverviewPage() {
             <div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">ระบบมิเตอร์ไฟฟ้าและพลังงาน (Smart Meter MIS)</h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                มอนิเตอร์กำลังไฟฟ้า Real-time • ตรวจจับสิ่งผิดปกติ • ควบคุม Relay ตัด-จ่ายไฟรายห้อง
+                มอนิเตอร์กำลังไฟฟ้า Real-time • ตรวจจับสิ่งผิดปกติ
               </p>
             </div>
           </div>
@@ -287,7 +258,7 @@ export default function MetersOverviewPage() {
       </div>
 
       {/* Control Panel: Energy MIS KPI Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">ห้องทั้งหมด</span>
           <span className="text-2xl font-black text-slate-900">{totalRoomsCount} ห้อง</span>
@@ -307,15 +278,6 @@ export default function MetersOverviewPage() {
           <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 block">กำลังไฟรวมทั้งหอ</span>
           <span className="text-2xl font-black text-amber-700">{totalBuildingKw} kW</span>
           <span className="text-[11px] text-slate-400 block">{totalBuildingWatt.toLocaleString()} Watts ขณะนี้</span>
-        </div>
-
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs space-y-1">
-          <span className="text-[10px] font-black uppercase tracking-wider text-primary block">สถานะ Relay จ่ายไฟ</span>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-primary">{relayOnCount}</span>
-            <span className="text-xs font-bold text-slate-400">/ {totalRoomsCount} จ่ายไฟ</span>
-          </div>
-          <span className="text-[11px] text-slate-400 block">ตัดไฟ {totalRoomsCount - relayOnCount} ห้อง</span>
         </div>
       </div>
 
@@ -435,14 +397,12 @@ export default function MetersOverviewPage() {
                   <th className="px-6 py-4 text-[10px] font-black uppercase tracking-wider text-slate-500">ห้อง / ชั้น</th>
                   <th className="px-6 py-4 text-[10px] font-black uppercase tracking-wider text-slate-500">สถานะห้อง / ผู้เช่า</th>
                   <th className="px-6 py-4 text-[10px] font-black uppercase tracking-wider text-slate-500">สถานะ ESP32 & ไฟปัจจุบัน</th>
-                  <th className="px-6 py-4 text-[10px] font-black uppercase tracking-wider text-slate-500">Relay (จ่ายไฟ)</th>
                   <th className="px-6 py-4 text-[10px] font-black uppercase tracking-wider text-slate-500">เลขสะสม (kWh)</th>
                   <th className="px-6 py-4 text-[10px] font-black uppercase tracking-wider text-slate-500 text-right">การจัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {paginatedRooms.map((room) => {
-                  const isToggling = togglingRelayRoom === room.room_number;
                   return (
                     <tr key={room.room_id} className="hover:bg-slate-50/80 transition-colors">
                       {/* Room & Floor */}
@@ -492,23 +452,6 @@ export default function MetersOverviewPage() {
                             ⚠️ โหลดสูง
                           </span>
                         )}
-                      </td>
-
-                      {/* Relay Control */}
-                      <td className="px-6 py-4">
-                        <button
-                          onClick={() => handleToggleRelay(room.room_number, room.relayState || 'ON')}
-                          disabled={isToggling}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
-                            room.relayState === 'ON'
-                              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
-                              : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300'
-                          }`}
-                          title="กดเพื่อสลับสถานะเปิด-ตัดไฟห้องพัก"
-                        >
-                          <span>{room.relayState === 'ON' ? '⚡' : '🔌'}</span>
-                          <span>{isToggling ? 'กำลังสลับ...' : room.relayState === 'ON' ? 'จ่ายไฟอยู่ (ON)' : 'ตัดไฟแล้ว (OFF)'}</span>
-                        </button>
                       </td>
 
                       {/* Current Cumulative kWh */}
