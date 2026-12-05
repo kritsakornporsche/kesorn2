@@ -294,7 +294,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
         </div>
 
         {/* Financial Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-slate-50 p-6 rounded-3xl border border-slate-200">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 py-4 border-y border-slate-100">
           <div>
             <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block mb-1">ค่าเช่ารายเดือน</span>
             <span className="text-2xl font-black text-slate-900">฿{Number(contract.monthly_rent || contract.room_price || 0).toLocaleString()}</span>
@@ -316,7 +316,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
           </h3>
 
           {contract.slip_url ? (
-            <div className="p-6 bg-slate-50 border border-slate-200 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="py-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-5">
                 <div 
                   onClick={() => setPreviewSlip(true)}
@@ -375,7 +375,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
           {signedFileError && <p className="text-xs text-rose-600 font-bold">✕ {signedFileError}</p>}
 
           {contract.contract_file_url ? (
-            <div className="p-6 bg-slate-50 border border-emerald-200 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xs">
+            <div className="py-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-6">
               <div className="flex items-center gap-5">
                 <div 
                   onClick={() => setPreviewSignedDoc(true)}
@@ -438,7 +438,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
               <span>📝</span>
               <span>ข้อมูลสัญญา (ขั้น 3)</span>
             </h3>
-            <div className="p-5 bg-white border border-slate-200 rounded-3xl flex flex-wrap items-center gap-3 shadow-xs">
+            <div className="py-3 border-b border-slate-100 flex flex-wrap items-center gap-3">
               <ContractDataButton contractId={contract.id} />
               <span className="text-[11px] text-slate-500">ชื่อ ที่อยู่ จำนวนผู้พัก และวันที่ในสัญญา · หลังยืนยันแล้ว แก้ได้โดยระบุเหตุผล (มีประวัติ) · แก้ไม่ได้หลังอัปโหลดสัญญาที่ลงนาม</span>
             </div>
@@ -452,7 +452,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
               <span>🔍</span>
               <span>ตรวจสภาพห้องและทรัพย์สินก่อนเข้าอยู่</span>
             </h3>
-            <div className="p-5 bg-white border border-slate-200 rounded-3xl flex flex-wrap items-center gap-3 shadow-xs">
+            <div className="py-3 border-b border-slate-100 flex flex-wrap items-center gap-3">
               <InspectionButton contractId={contract.id} />
               <a
                 href={`/inspection-sheet/${contract.id}`}
@@ -470,7 +470,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
 
         {/* Confirmation and Approval Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
-          <div className="border border-slate-200 rounded-[2rem] p-6 bg-white flex flex-col items-center justify-center text-center space-y-2 shadow-xs">
+          <div className="py-4 border-t border-slate-100 flex flex-col items-center justify-center text-center space-y-2">
             <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">การยืนยันของผู้เช่า</span>
             <div className="w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center text-lg font-bold">
               ✓
@@ -479,7 +479,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
             <span className="text-slate-400 text-[10px]">( คุณ{contract.tenant_name} )</span>
           </div>
 
-          <div className="border border-slate-200 rounded-[2rem] p-6 bg-white flex flex-col items-center justify-center text-center space-y-2 shadow-xs">
+          <div className="py-4 border-t border-slate-100 flex flex-col items-center justify-center text-center space-y-2">
             <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">การอนุมัติของเจ้าของหอ</span>
             {contract.status === 'Active' ? (
               <>

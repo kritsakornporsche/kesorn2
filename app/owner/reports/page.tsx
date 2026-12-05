@@ -167,29 +167,24 @@ export default function OwnerReportsPage() {
   const money = report?.money;
 
   return (
-    <div className="p-4 sm:p-8 max-w-6xl w-full mx-auto space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="p-4 sm:p-6 w-full space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-foreground">รายงานหอพัก</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">สรุปรายเดือนจากบัญชีรายรับ-จ่าย · {longMonth(month)}</p>
+          <h1 className="text-2xl font-black text-slate-900">รายงานหอพัก</h1>
+          <p className="text-xs text-slate-500">{longMonth(month)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleReconcile}
             disabled={reconciling}
-            className="px-4 py-2 bg-secondary hover:bg-secondary/80 text-foreground font-bold text-xs rounded-xl border border-border transition-all flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
-            title="ตรวจสอบและซิงก์ยอดบิลที่ชำระแล้วเข้าสู่ระบบบัญชีอัตโนมัติ"
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 transition-all cursor-pointer disabled:opacity-50"
           >
-            <span>🔄</span>
-            <span>{reconciling ? 'กำลังกระทบยอด...' : 'กระทบยอดบิล (Reconcile)'}</span>
+            {reconciling ? 'กำลังกระทบยอด...' : 'กระทบยอดบิล'}
           </button>
-          <label className="text-xs text-muted-foreground flex items-center gap-2">
-            เดือน
-            <input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)}
-              className="px-3 py-2 bg-card border border-border rounded-xl text-sm text-foreground" />
-          </label>
-          <a href={`/api/owner/reports?month=${month}&format=csv`} className="px-4 py-2 bg-primary text-white rounded-xl text-sm font-bold hover:opacity-90">
-            ⬇ ส่งออก CSV
+          <input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)}
+            className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800" />
+          <a href={`/api/owner/reports?month=${month}&format=csv`} className="px-3.5 py-2 bg-primary text-white rounded-xl text-xs font-bold hover:opacity-90">
+            ส่งออก CSV
           </a>
         </div>
       </div>
@@ -211,55 +206,67 @@ export default function OwnerReportsPage() {
         <>
           {money && (
             <>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <Tile label="รายรับ" value={formatBaht(money.incomeTotal)} sub={longMonth(report.month)} />
-                <Tile label="รายจ่าย" value={formatBaht(money.expenseTotal)} sub={longMonth(report.month)} />
-                <Tile label="กำไรสุทธิ" value={formatBaht(money.profit)} sub="รายรับ − รายจ่าย" />
-                <Tile label="เงินประกันที่ถืออยู่" value={formatBaht(money.depositsHeld)} sub="ณ วันนี้ (หนี้สิน ไม่ใช่รายรับ)" note={legacyDepositNote(money.legacyDeposits)} />
+              {/* Flat KPI Strip (1 row, hairline dividers) */}
+              <div className="bg-white border border-slate-200 rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+                <div className="p-4">
+                  <p className="text-[11px] font-bold text-slate-500">รายรับ</p>
+                  <p className="text-xl font-black font-mono text-emerald-700 mt-0.5">{formatBaht(money.incomeTotal)}</p>
+                </div>
+                <div className="p-4">
+                  <p className="text-[11px] font-bold text-slate-500">รายจ่าย</p>
+                  <p className="text-xl font-black font-mono text-rose-600 mt-0.5">{formatBaht(money.expenseTotal)}</p>
+                </div>
+                <div className="p-4">
+                  <p className="text-[11px] font-bold text-slate-500">กำไรสุทธิ</p>
+                  <p className="text-xl font-black font-mono text-slate-900 mt-0.5">{formatBaht(money.profit)}</p>
+                </div>
+                <div className="p-4">
+                  <p className="text-[11px] font-bold text-slate-500">เงินประกันที่ถืออยู่</p>
+                  <p className="text-xl font-black font-mono text-primary mt-0.5">{formatBaht(money.depositsHeld)}</p>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <Card title={`รายรับแยกประเภท · ${longMonth(report.month)}`}>
-                  <table className="w-full text-sm">
+              {/* 3-column single-screen overview: Income | Expense | 6-Month Chart */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                  <h2 className="text-xs font-black text-slate-800">รายรับแยกประเภท</h2>
+                  <table className="w-full text-xs">
                     <tbody>
-                      {money.income.map((i) => (
-                        <tr key={i.group} className="border-b border-border/60">
-                          <td className="py-1.5 text-foreground">{i.label}</td>
-                          <td className={`py-1.5 text-right tabular-nums ${i.amount === 0 ? 'text-muted-foreground' : 'text-foreground'}`}>{formatBaht(i.amount)}</td>
+                      {money.income.filter((i) => i.amount > 0).map((i) => (
+                        <tr key={i.group} className="border-b border-slate-100">
+                          <td className="py-1.5 text-slate-700">{i.label}</td>
+                          <td className="py-1.5 text-right font-mono font-bold text-slate-900">{formatBaht(i.amount)}</td>
                         </tr>
                       ))}
-                      <tr><td className="pt-2 font-black text-foreground">รวมรายรับ</td><td className="pt-2 text-right font-black text-foreground tabular-nums">{formatBaht(money.incomeTotal)}</td></tr>
+                      <tr><td className="pt-2 font-black text-slate-900">รวมรายรับ</td><td className="pt-2 text-right font-mono font-black text-emerald-700">{formatBaht(money.incomeTotal)}</td></tr>
                     </tbody>
                   </table>
-                  <p className="text-[11px] text-muted-foreground mt-3">{INCOME_SPLIT_NOTE}</p>
-                </Card>
+                </div>
 
-                <Card title={`รายจ่าย · ${longMonth(report.month)}`}>
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                  <h2 className="text-xs font-black text-slate-800">รายจ่าย</h2>
                   {money.expense.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">ไม่มีรายจ่ายในเดือนนี้</p>
+                    <p className="text-xs text-slate-400">ไม่มีรายจ่ายในเดือนนี้</p>
                   ) : (
-                    <table className="w-full text-sm">
+                    <table className="w-full text-xs">
                       <tbody>
                         {money.expense.map((e) => (
-                          <tr key={e.category} className="border-b border-border/60">
-                            <td className="py-1.5 text-foreground">{e.label}</td>
-                            <td className="py-1.5 text-right text-foreground tabular-nums">{formatBaht(e.amount)}</td>
+                          <tr key={e.category} className="border-b border-slate-100">
+                            <td className="py-1.5 text-slate-700">{e.label}</td>
+                            <td className="py-1.5 text-right font-mono font-bold text-slate-900">{formatBaht(e.amount)}</td>
                           </tr>
                         ))}
-                        <tr><td className="pt-2 font-black text-foreground">รวมรายจ่าย</td><td className="pt-2 text-right font-black text-foreground tabular-nums">{formatBaht(money.expenseTotal)}</td></tr>
+                        <tr><td className="pt-2 font-black text-slate-900">รวมรายจ่าย</td><td className="pt-2 text-right font-mono font-black text-rose-600">{formatBaht(money.expenseTotal)}</td></tr>
                       </tbody>
                     </table>
                   )}
-                  <div className="mt-4 pt-3 border-t border-border flex justify-between text-sm">
-                    <span className="font-black text-foreground">กำไรสุทธิ</span>
-                    <span className="font-black text-foreground tabular-nums">{formatBaht(money.profit)}</span>
-                  </div>
-                </Card>
-              </div>
+                </div>
 
-              <Card title="รายรับ / รายจ่าย 6 เดือนล่าสุด">
-                <IncomeExpenseChart months={money.months} />
-              </Card>
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2">
+                  <h2 className="text-xs font-black text-slate-800">รายรับ / รายจ่าย 6 เดือนล่าสุด</h2>
+                  <IncomeExpenseChart months={money.months} />
+                </div>
+              </div>
             </>
           )}
 

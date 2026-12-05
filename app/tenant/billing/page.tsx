@@ -408,7 +408,7 @@ export default function TenantBillingPage() {
                         )}
                        
                        {/* Line-by-line detailed breakdown */}
-                       <div className="bg-muted/30 rounded-2xl p-5 border border-border mb-6 space-y-3">
+                       <div className="py-4 border-y border-slate-100 mb-5 space-y-2.5">
                          <div className="flex items-center justify-between border-b border-border pb-2.5">
                            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">รายการค่าใช้จ่าย</span>
                            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">จำนวนเงิน</span>
@@ -484,7 +484,7 @@ export default function TenantBillingPage() {
 
                        {/* Total & Due Date */}
                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4">
-                         <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border flex flex-col justify-center">
+                         <div className="py-2 flex flex-col justify-center">
                            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest mb-0.5">ยอดรวมที่ต้องชำระสุทธิ</p>
                            <p className="text-2xl sm:text-3xl font-black text-emerald-400">฿{formatBaht(totalToPay)}</p>
                            {paidTotal > 0 && (
@@ -494,7 +494,7 @@ export default function TenantBillingPage() {
                              </div>
                            )}
                          </div>
-                         <div className="bg-card p-4 sm:p-5 rounded-2xl border border-border flex flex-col justify-center">
+                         <div className="py-2 flex flex-col justify-center">
                            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest mb-0.5">กำหนดชำระภายใน</p>
                            <p className="text-sm sm:text-base font-bold text-foreground">{bill.due_date ? new Date(bill.due_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' }) : 'ตามกำหนดหอพัก'}</p>
                          </div>

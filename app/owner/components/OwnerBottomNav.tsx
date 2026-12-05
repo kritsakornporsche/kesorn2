@@ -125,19 +125,13 @@ export default function OwnerBottomNav() {
       label: 'ห้อง & ผู้เช่า',
       icon: '🚪',
       activeIcon: '🏢',
-      matchPaths: ['/owner/rooms', '/owner/tenants', '/owner/bookings'],
+      matchPaths: ['/owner/rooms', '/owner/bookings'],
       subActions: [
         {
           href: '/owner/rooms',
           label: 'ผังห้องพัก',
           sublabel: 'ดูสถานะห้องว่าง จอง เข้าพัก และปรับปรุงผังห้อง',
           icon: '🚪',
-        },
-        {
-          href: '/owner/tenants',
-          label: 'ทะเบียนผู้เช่า',
-          sublabel: 'ข้อมูลผู้พัก เบอร์ติดต่อ และประวัติการอยู่อาศัย',
-          icon: '👥',
         },
         {
           href: '/owner/bookings',

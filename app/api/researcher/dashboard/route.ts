@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { requireRole } from '@/lib/authz';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+    if ('response' in authRes) return authRes.response;
     const sql = getDb();
 
     // 1. Query Rooms distribution (target 20-room matrix + lab)

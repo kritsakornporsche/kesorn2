@@ -257,28 +257,19 @@ export default function GuestDashboardPage() {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto space-y-8">
+      <div className="max-w-5xl mx-auto space-y-5">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">🛎️</span>
-              <div>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">แดชบอร์ดผู้สนใจเช่าพัก (Guest Portal)</h1>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">ติดตามขั้นตอนการจองห้องพัก สัญญาเช่า และการชำระค่าแรกเข้า</p>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 self-start sm:self-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">สถานะการเข้าพัก</h1>
+          <div className="flex items-center gap-2.5 self-start sm:self-auto">
             <Link
               href="/guest/move-out/summary"
-              className="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs"
+              className="px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-all shadow-xs"
             >
-              <span>📜</span>
-              <span>ประวัติการย้ายออก</span>
+              ประวัติการย้ายออก
             </Link>
-            <span className="px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-black">
-              👤 {session?.user?.name || 'ผู้สนใจเช่า'}
+            <span className="px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold">
+              {session?.user?.name || 'ผู้สนใจเช่า'}
             </span>
           </div>
         </div>
@@ -381,44 +372,41 @@ export default function GuestDashboardPage() {
                 </div>
               </div>
 
-              {/* Specs Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">ค่าเช่ารายเดือน</p>
+              {/* Specs Grid (Flat, no nested cards) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-5 border-b border-slate-100">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-bold text-slate-500">ค่าเช่ารายเดือน</p>
                   <p className="text-xl font-black text-slate-900">฿{Number(roomPrice).toLocaleString()} <span className="text-xs font-normal text-slate-500">/เดือน</span></p>
                 </div>
 
-                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">ค่าจอง (ที่จ่ายแล้ว)</p>
+                <div className="space-y-1 sm:border-l sm:border-slate-100 sm:pl-4">
+                  <p className="text-[11px] font-bold text-slate-500">ค่าจอง (ที่จ่ายแล้ว)</p>
                   <p className="text-xl font-black text-emerald-700">฿{paidBookingDeposit.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</p>
                 </div>
 
-                <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-1">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">เงินประกันรวมเมื่อเข้าพัก</p>
+                <div className="space-y-1 sm:border-l sm:border-slate-100 sm:pl-4">
+                  <p className="text-[11px] font-bold text-slate-500">เงินประกันรวมเมื่อเข้าพัก</p>
                   <p className="text-xl font-black text-slate-900">฿{totalRequiredDeposit.toLocaleString('th-TH', { minimumFractionDigits: 2 })} <span className="text-xs font-normal text-slate-500">(จ่ายเพิ่ม {extraDeposit.toLocaleString()})</span></p>
                 </div>
               </div>
 
               {/* 2.1.2: Move-in bill + signed paper contract */}
               {isPendingFirstBill && booking.legacy && (
-                <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-600">
+                <div className="py-3 text-sm text-slate-600 border-t border-slate-100">
                   สัญญาแบบเดิม กรุณาติดต่อหอพัก{booking.dorm_phone ? ` โทร ${booking.dorm_phone}` : ''} เพื่อชำระค่าแรกเข้าและทำสัญญา
                 </div>
               )}
               {isPendingFirstBill && !booking.legacy && (
-                <div className="p-6 bg-slate-50 border border-blue-200 rounded-2xl space-y-5">
+                <div className="space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                       <h4 className="text-base font-black text-slate-900 flex items-center gap-2">
-                        <span>📑 การ์ดสัญญาเช่าเพื่อรอการเข้าอยู่</span>
+                        <span>สัญญาเช่าและบิลค่าแรกเข้า</span>
                         <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 text-[10px] font-bold border border-blue-200">
                           {firstBillPaid ? 'ชำระค่าแรกเข้าแล้ว' : 'รอชำระค่าแรกเข้า'}
                         </span>
                       </h4>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {oldOrder ? 'สัญญามีผลเมื่อชำระบิลค่าแรกเข้าครบ และหอพักอัปโหลดสัญญาที่เซ็นบนกระดาษแล้ว' : 'สัญญาที่ลงนามอยู่ในระบบแล้ว · สัญญามีผลทันทีที่ชำระบิลนี้ครบ'}
-                      </p>
-                      <p className="text-xs mt-2 space-x-3">
+                      <p className="text-xs mt-1.5 space-x-3">
                         <span className={firstBillPaid ? 'text-emerald-700 font-bold' : 'text-slate-500'}>{firstBillPaid ? '✓' : '○'} ชำระบิลค่าแรกเข้า</span>
                         <span className={booking.paper_uploaded ? 'text-emerald-700 font-bold' : 'text-slate-500'}>
                           {booking.paper_uploaded ? '✓' : '○'} สัญญาที่เซ็นแล้ว{booking.paper_signed_date ? ` (เซ็นวันที่ ${new Date(booking.paper_signed_date).toLocaleDateString('th-TH')})` : ''}
@@ -432,48 +420,45 @@ export default function GuestDashboardPage() {
                           href={booking.print_url}
                           target="_blank"
                           rel="noreferrer"
-                          className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 transition-all flex items-center gap-1.5 shadow-xs"
+                          className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 transition-all"
                         >
-                          <span>📥 ดาวน์โหลดสัญญา (PDF)</span>
+                          ดาวน์โหลดสัญญา (PDF)
                         </a>
                       )}
                       {booking.paper_uploaded && booking.contract_file_url && (
                         <button
                           onClick={() => setPreviewContractUrl(booking.contract_file_url || null)}
-                          className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
                         >
-                          <span>🔍 สัญญาที่เซ็นแล้ว</span>
+                          ดูสัญญาที่เซ็นแล้ว
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* First Bill Box */}
-                  <div className="p-5 bg-white border border-slate-200 rounded-xl space-y-3 shadow-xs">
+                  {/* First Bill Summary (Flat) */}
+                  <div className="pt-4 border-t border-slate-100 space-y-2.5">
                     <div className="flex justify-between items-center text-xs font-bold text-slate-600">
-                      <span>ค่าเช่าห้องพักเดือนแรก (เต็มเดือน):</span>
+                      <span>ค่าเช่าห้องพักเดือนแรก (เต็มเดือน)</span>
                       <span className="text-slate-900 font-mono font-black">฿{roomPrice.toLocaleString('th-TH')}</span>
                     </div>
                     <div className="flex justify-between items-center text-xs font-bold text-slate-600">
-                      <span>เงินประกันหอพักส่วนที่เหลือ (จ่ายเพิ่ม):</span>
+                      <span>เงินประกันหอพักส่วนที่เหลือ (จ่ายเพิ่ม)</span>
                       <span className="text-slate-900 font-mono font-black">฿{extraDeposit.toLocaleString('th-TH')}</span>
                     </div>
                     {booking.initial_meter_reading !== undefined && booking.initial_meter_reading !== null && (
-                      <div className="space-y-1.5">
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs font-bold text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200 gap-2">
-                          <span className="flex items-center gap-1.5">
-                            <span>⚡</span>
-                            <span>เลขมิเตอร์ไฟฟ้าเริ่มต้น ณ วันส่งมอบ:</span>
-                          </span>
+                      <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center text-xs font-bold text-amber-800 gap-2">
+                          <span>เลขมิเตอร์ไฟฟ้าเริ่มต้น ณ วันส่งมอบ</span>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-black text-sm text-slate-900">{Number(booking.initial_meter_reading).toLocaleString('th-TH', { minimumFractionDigits: 2 })} หน่วย</span>
                             {booking.start_meter_photo_url && (
                               <button
                                 type="button"
                                 onClick={() => setPreviewMeterPhotoUrl(booking.start_meter_photo_url || null)}
-                                className="px-2 py-0.5 bg-white text-amber-900 rounded border border-amber-300 text-[10px] font-bold hover:bg-amber-100 cursor-pointer shadow-2xs"
+                                className="px-2 py-0.5 bg-white text-amber-900 rounded border border-amber-300 text-[10px] font-bold hover:bg-amber-50 cursor-pointer"
                               >
-                                🔍 ดูภาพถ่ายหน้าปัด
+                                ดูภาพหน้าปัด
                               </button>
                             )}
                             {booking.start_meter_event_note && !booking.start_meter_photo_url && (

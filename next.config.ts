@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   allowedDevOrigins: [
+    "kesorn.phannext.com",
     "dev-kesorn.phannext.com",
     "localhost:4002",
     "localhost:4001",

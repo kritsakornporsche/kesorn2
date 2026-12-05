@@ -36,6 +36,7 @@ export default function NotificationsPopover() {
   const [isSubscribing, setIsSubscribing] = useState(false);
 
   const popoverRef = useRef<HTMLDivElement>(null);
+  const autoSyncedEmailRef = useRef<string | null>(null);
   const router = useRouter();
 
   const userRole = String((session?.user as any)?.role || '').toLowerCase();
@@ -46,18 +47,32 @@ export default function NotificationsPopover() {
     status === 'authenticated' &&
     Boolean(session?.user);
 
-  // Check initial Notification permission
+  // Check initial Notification permission & auto-sync silently when already granted
   useEffect(() => {
     if (typeof window !== 'undefined' && 'Notification' in window) {
       setPushPerm(Notification.permission);
-      if (Notification.permission === 'default' && isAuthenticatedMember) {
-        const t = setTimeout(() => setShowMobilePrompt(true), 2500);
-        return () => clearTimeout(t);
+      if (Notification.permission === 'granted' && isAuthenticatedMember && userEmail) {
+        if (autoSyncedEmailRef.current !== userEmail) {
+          autoSyncedEmailRef.current = userEmail;
+          subscribeDeviceToWebPush({
+            role: userRole || 'guest',
+            subRole: userSubRole,
+            userName: userName || session?.user?.name || '',
+            userEmail,
+            sendConfirmationPush: false,
+          }).catch(() => {});
+        }
+      } else if (Notification.permission === 'default' && isAuthenticatedMember) {
+        const dismissed = localStorage.getItem('push_prompt_dismissed') === '1';
+        if (!dismissed) {
+          const t = setTimeout(() => setShowMobilePrompt(true), 2500);
+          return () => clearTimeout(t);
+        }
       }
     } else {
       setPushPerm('unsupported');
     }
-  }, [isAuthenticatedMember]);
+  }, [isAuthenticatedMember, userEmail, userRole, userSubRole, userName, session?.user?.name]);
 
   const handleEnablePush = async () => {
     if (!isAuthenticatedMember) {
@@ -229,7 +244,10 @@ export default function NotificationsPopover() {
             </div>
             <button
               type="button"
-              onClick={() => setShowMobilePrompt(false)}
+              onClick={() => {
+                try { localStorage.setItem('push_prompt_dismissed', '1'); } catch {}
+                setShowMobilePrompt(false);
+              }}
               className="text-xs text-muted-foreground hover:text-foreground px-1.5 py-0.5 cursor-pointer"
             >
               ✕
@@ -246,7 +264,10 @@ export default function NotificationsPopover() {
             </button>
             <button
               type="button"
-              onClick={() => setShowMobilePrompt(false)}
+              onClick={() => {
+                try { localStorage.setItem('push_prompt_dismissed', '1'); } catch {}
+                setShowMobilePrompt(false);
+              }}
               className="py-2 px-3 rounded-xl bg-secondary hover:bg-secondary/80 text-muted-foreground font-bold text-xs cursor-pointer"
             >
               ไว้ทีหลัง

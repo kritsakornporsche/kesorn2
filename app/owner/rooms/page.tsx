@@ -2,7 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useSession } from 'next-auth/react';
+import RoomHubDrawer, { type HubRoom } from '@/components/owner/RoomHubDrawer';
 import Image from 'next/image';
 import { formatBaht } from '@/lib/format';
 import { statusText } from '@/lib/status-text';
@@ -57,6 +59,7 @@ export default function RoomsManagement() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
   const router = useRouter();
+  const [hubRoom, setHubRoom] = useState<HubRoom | null>(null);
 
   // Input state for adding custom items in rooms
   const [newSingleItem, setNewSingleItem] = useState('');
@@ -406,7 +409,7 @@ export default function RoomsManagement() {
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-6 bg-primary rounded-full" />
-            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">ผังห้องและทะเบียนผู้เช่า</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">ศูนย์จัดการหอพัก</h1>
           </div>
           {/* View Mode Toggle: Cards vs Table */}
           <div className="flex items-center bg-secondary/80 p-1 rounded-2xl border border-border">
@@ -433,7 +436,19 @@ export default function RoomsManagement() {
           </div>
         </div>
         
-        <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/owner/billing/record"
+            className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs transition-all whitespace-nowrap"
+          >
+            จดมิเตอร์ / IoT
+          </Link>
+          <Link
+            href="/owner/billing"
+            className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs transition-all whitespace-nowrap"
+          >
+            บิลทั้งหอ
+          </Link>
           {canEdit && (
             <button 
               type="button"
@@ -629,6 +644,13 @@ export default function RoomsManagement() {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setHubRoom(room)}
+                            className="px-2.5 py-1 bg-primary hover:bg-primary/90 text-white rounded-lg text-[10px] font-bold transition-all shadow-2xs cursor-pointer"
+                          >
+                            จัดการ
+                          </button>
                           {room.status === 'Available' && (
                             <button
                               type="button"
@@ -926,8 +948,8 @@ export default function RoomsManagement() {
                    {/* ── LEFT COLUMN (7 cols): อัลบั้มรูป + รายละเอียดพื้นฐาน + ของในห้อง ── */}
                    <div className="lg:col-span-7 space-y-3.5">
                      
-                     {/* 1. อัลบั้มรูปภาพห้องพัก (Gallery) - Clean header without subtitle */}
-                     <div className="p-3.5 rounded-2xl bg-secondary/30 border border-border/80 space-y-2">
+                     {/* 1. อัลบั้มรูปภาพห้องพัก (Gallery) */}
+                     <div className="space-y-2 pb-3.5 border-b border-slate-100">
                        <div className="flex items-center justify-between">
                          <span className="text-[10px] font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
                            <span>📸</span> อัลบั้มรูปภาพห้องพัก ({formData.images.length} รูป)
@@ -985,7 +1007,7 @@ export default function RoomsManagement() {
                      </div>
 
                      {/* 2. รายละเอียดพื้นฐานห้องพัก (Basic Details) */}
-                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 bg-secondary/30 p-3 rounded-2xl border border-border/80">
+                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pb-3.5 border-b border-slate-100">
                        <div className="space-y-1">
                          <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">
                            หมายเลขห้อง <span className="text-[9px] text-amber-500 font-bold">(คงที่)</span>
@@ -1050,7 +1072,7 @@ export default function RoomsManagement() {
                      </div>
 
                      {/* 3. ของในห้องพัก (Amenities / Furniture) */}
-                     <div className="p-3 rounded-2xl bg-secondary/30 border border-border/80 space-y-2" data-room-items>
+                     <div className="space-y-2" data-room-items>
                        <div className="flex items-center justify-between">
                          <span className="text-[10px] font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
                            <span>🛋️</span> ของในห้อง ({formData.amenities?.length || 0} รายการ)
@@ -1124,10 +1146,10 @@ export default function RoomsManagement() {
                    </div>
 
                    {/* ── RIGHT COLUMN (5 cols): ค่าใช้จ่าย + กำหนดวันที่เข้าพักได้ + ปุ่ม ── */}
-                   <div className="lg:col-span-5 space-y-3.5 flex flex-col justify-between">
+                   <div className="lg:col-span-5 lg:border-l lg:border-slate-100 lg:pl-6 space-y-4 flex flex-col justify-between">
                      
-                     {/* 1. ค่าใช้จ่ายและเงินประกัน (Pricing & Fees Card) */}
-                     <div className="bg-primary/5 p-4 rounded-2xl border border-primary/20 space-y-3">
+                     {/* 1. ค่าใช้จ่ายและเงินประกัน (Pricing & Fees) */}
+                     <div className="space-y-3 pb-3.5 border-b border-slate-100">
                        <span className="text-[10px] font-black text-primary uppercase tracking-widest block flex items-center gap-1.5">
                          <span>💵</span> อัตราค่าเช่าและเงินประกัน (Pricing & Fees)
                        </span>
@@ -1262,9 +1284,7 @@ export default function RoomsManagement() {
                      {(() => {
                        const isAllowed = formData.status === 'Available' || (editingRoom && (editingRoom.move_out_date || editingRoom.status === 'MovingOut'));
                        return (
-                         <div className={`p-3.5 rounded-2xl border transition-all ${
-                           isAllowed ? 'bg-secondary/30 border-border/80' : 'bg-secondary/15 border-dashed border-border/60 opacity-70'
-                         } space-y-2`}>
+                         <div className={`space-y-2 transition-all ${isAllowed ? '' : 'opacity-60'}`}>
                            <div className="flex items-center justify-between">
                              <span className="text-[10px] font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
                                <span>📅</span> กำหนดวันที่พร้อมเข้าอยู่ได้
@@ -1341,6 +1361,9 @@ export default function RoomsManagement() {
           </div>
         </div>
       )}
+
+      {/* Unified Room Hub Drawer */}
+      <RoomHubDrawer room={hubRoom} onClose={() => setHubRoom(null)} />
 
       {/* Walk-in Tenant Modal */}
       <WalkInTenantModal

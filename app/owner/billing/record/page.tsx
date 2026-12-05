@@ -614,6 +614,36 @@ export default function BillingRecordPage() {
           )}
         </div>
       )}
+
+      {/* Confirm modal when electricity usage > 200 units */}
+      {showExcessConfirmModal && currentRoom && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <h3 className="text-lg font-black text-slate-900">ยืนยันหน่วยไฟสูงกว่าปกติ</h3>
+            <p className="text-sm text-slate-600">
+              ห้อง <span className="font-bold text-slate-900">{currentRoom.room_number}</span> ใช้ไฟ{' '}
+              <span className="font-mono font-black text-amber-700">{unitsUsed} หน่วย</span> (เกิน 200 หน่วย) ต้องการบันทึกเลขมิเตอร์นี้ใช่หรือไม่?
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowExcessConfirmModal(false)}
+                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowExcessConfirmModal(false); saveReading(false, true); }}
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold disabled:opacity-50"
+              >
+                ยืนยันและบันทึก
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { requireRole } from '@/lib/authz';
 import {
   loadPushSubscriptions,
   sendWebPushToAllSubscriptions,
@@ -9,6 +10,8 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+    if ('response' in authRes) return authRes.response;
     const sql = getDb();
 
     // 1. Fetch 20 rooms matrix
@@ -167,6 +170,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+    if ('response' in authRes) return authRes.response;
     const body = await req.json().catch(() => ({}));
     const { action, scenario, roomNumber } = body;
 

@@ -47,6 +47,7 @@ import SessionProviderWrapper from "./components/SessionProviderWrapper";
 import { Toaster } from "sonner";
 import AppVersionBadge from "./components/AppVersionBadge";
 import { ConfirmModalProvider } from "@/components/ConfirmModalProvider";
+import DemoScenarioPanel from "@/components/DemoScenarioPanel";
 
 export default function RootLayout({
   children,
@@ -90,6 +91,7 @@ export default function RootLayout({
           <ConfirmModalProvider>
             {children}
             <AppVersionBadge />
+            <DemoScenarioPanel />
           </ConfirmModalProvider>
         </SessionProviderWrapper>
       </body>

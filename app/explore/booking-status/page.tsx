@@ -298,28 +298,24 @@ export default function BookingStatusPage() {
   const phoneOf = (b: Booking) => b.dorm_contact_phone || b.dorm_phone;
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-20">
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
       {toast && (
-        <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[200] px-6 py-4 rounded-2xl shadow-2xl text-sm font-bold flex items-center gap-3 max-w-sm w-[90vw] ${
-          toast.type === 'success' ? 'bg-emerald-500 text-white' : 'bg-destructive text-destructive-foreground'
+        <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-[200] px-6 py-3.5 rounded-2xl shadow-lg text-sm font-bold flex items-center gap-2.5 max-w-sm w-[90vw] ${
+          toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
         }`}>
-          <span className="text-xl">{toast.type === 'success' ? '✅' : '⚠️'}</span>
           <span>{toast.message}</span>
         </div>
       )}
 
-      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border">
-        <div className="max-w-3xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/explore" className="text-xs font-bold text-muted-foreground hover:text-foreground">← กลับสำรวจห้องพัก</Link>
-          <span className="text-xs font-black text-primary uppercase tracking-widest">สถานะการจอง</span>
+      <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+          <Link href="/" className="text-xs font-bold text-slate-500 hover:text-slate-900">← กลับหน้าหลัก</Link>
+          <span className="text-xs font-black text-primary">สถานะการจอง</span>
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-6 pt-10 space-y-8">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-black tracking-tight">📋 สถานะการจองของคุณ</h1>
-          
-        </div>
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
+        <h1 className="text-2xl font-black tracking-tight text-slate-900">สถานะการจอง</h1>
 
         {bookings.length === 0 && (
           <div className="text-center py-20 space-y-6">
@@ -335,36 +331,35 @@ export default function BookingStatusPage() {
           const toUpload = left(booking.seconds_to_upload);
           const uploadOver = booking.status === 'BookingApproved' && toUpload === 0;
           return (
-            <div key={booking.contract_id} className="bg-card border border-border rounded-[2rem] p-6 shadow-lg space-y-5">
-              <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-black border ${cfg.bg} ${cfg.color}`}>
-                <span>{cfg.icon}</span><span>{cfg.label}</span>
+            <div key={booking.contract_id} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border ${cfg.bg} ${cfg.color}`}>
+                <span>{cfg.label}</span>
               </div>
               <div className="space-y-1">
-                <h3 className="text-xl font-black">ห้อง {booking.room_number}</h3>
-                <p className="text-sm text-muted-foreground">{booking.dorm_name || 'หอพักเกษร 2'} · ค่าเช่า ฿{formatBaht(booking.monthly_rent || booking.price)}/เดือน · เข้าพัก {booking.start_date ? new Date(booking.start_date).toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' }) : '-'}</p>
+                <h3 className="text-xl font-black text-slate-900">ห้อง {booking.room_number}</h3>
+                <p className="text-xs text-slate-500">{booking.dorm_name || 'หอพักเกษร 2'} · ฿{formatBaht(booking.monthly_rent || booking.price)}/เดือน · เข้าพัก {booking.start_date ? new Date(booking.start_date).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' }) : '-'}</p>
               </div>
 
               {booking.status === 'BookingRequested' && (
-                <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-xs text-amber-300 leading-relaxed">
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold text-amber-800">
                   ส่งคำขอจองแล้ว รอหอพักอนุมัติ
-                  
                 </div>
               )}
 
               {booking.status === 'BookingApproved' && !uploadOver && (
                 <div className="space-y-4">
                   {/* Countdown Timer */}
-                  <div className={`p-4 rounded-2xl border text-center ${toPay !== null && toPay > 0 && toPay <= WARN_SECONDS ? 'bg-rose-500/10 border-rose-500/30' : 'bg-sky-500/10 border-sky-500/30'}`}>
+                  <div className={`p-4 rounded-xl border text-center ${toPay !== null && toPay > 0 && toPay <= WARN_SECONDS ? 'bg-rose-50 border-rose-200' : 'bg-sky-50 border-sky-200'}`}>
                     {toPay !== null && toPay > 0 ? (
                       <>
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">เหลือเวลาโอน</p>
-                        <p className="text-4xl font-black font-mono">{clock(toPay)}</p>
+                        <p className="text-[11px] font-bold text-slate-500">เหลือเวลาโอนค่าจอง</p>
+                        <p className="text-3xl font-black font-mono text-slate-900">{clock(toPay)}</p>
                         {toPay <= WARN_SECONDS && (
-                          <p className="text-xs text-rose-400 font-bold mt-1">เหลือเวลาอีก 5 นาที</p>
+                          <p className="text-xs text-rose-600 font-bold mt-1">ใกล้หมดเวลาโอน</p>
                         )}
                       </>
                     ) : (
-                      <p className="text-sm text-amber-300 font-bold">หมดเวลาโอน — กรุณาแนบสลิปภายใน {Math.ceil((toUpload || 0) / 60)} นาที</p>
+                      <p className="text-sm text-amber-700 font-bold">หมดเวลาโอน — แนบสลิปได้ภายใน {Math.ceil((toUpload || 0) / 60)} นาที</p>
                     )}
                   </div>
 
@@ -498,8 +493,8 @@ export default function BookingStatusPage() {
                 </div>
               )}
 
-              {/* Step 4: acknowledge the inspection on the guest page */}
-              {booking.steps?.current === 4 && booking.inspection_status === 'pending_ack' && (
+              {/* Step 3+: acknowledge the inspection on the guest page */}
+              {(booking.steps?.current ?? 0) >= 3 && booking.inspection_status === 'pending_ack' && (
                 <Link href="/guest" className="block w-full py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs text-center">
                   🔍 ดูผลตรวจห้องและกดรับทราบ
                 </Link>

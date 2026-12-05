@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/db';
 import { NextResponse } from 'next/server';
 import { auth } from '@/auth';
+import { requireRole } from '@/lib/authz';
 
 export async function GET(req: Request) {
   try {
@@ -26,17 +27,16 @@ export async function GET(req: Request) {
 
 export async function POST(request: Request) {
   try {
+    const authRes = await requireRole(['owner', 'manager', 'admin', 'platform_admin']);
+    if ('response' in authRes) return authRes.response;
     const session = await auth();
-    if (!session) {
-      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
-    }
 
     const { title, content, category, is_important, dorm_id } = await request.json();
     if (!title || !content) {
       return NextResponse.json({ success: false, message: 'Missing fields' }, { status: 400 });
     }
 
-    const targetDormId = parseInt(dorm_id || (session.user as any)?.dormId || '1', 10);
+    const targetDormId = parseInt(dorm_id || (session?.user as any)?.dormId || '1', 10);
     const sql = getDb();
     const result = await sql`
       INSERT INTO announcements (dorm_id, title, content, category, is_important, is_active)

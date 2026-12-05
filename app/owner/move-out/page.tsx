@@ -99,7 +99,7 @@ function RefundDueBadge({ status, date }: { status: 'ok' | 'soon' | 'overdue' | 
   if (!status || !date) return null;
   const style = status === 'overdue' ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
     : status === 'soon' ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-      : 'bg-slate-500/10 border-slate-500/30 text-slate-300';
+      : 'bg-slate-100 border-slate-300 text-slate-700';
   const text = status === 'overdue' ? 'เลยกำหนดคืนเงินประกัน' : status === 'soon' ? 'ใกล้ครบกำหนดคืนเงินประกัน' : 'กำหนดคืนเงินประกัน';
   return <span className={`px-3 py-1 rounded-xl border text-[11px] font-black ${style}`}>{status === 'overdue' ? '⚠️' : '⏰'} {text} {thaiDate(date)}</span>;
 }
@@ -330,8 +330,8 @@ function ReturnForm({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
   };
   return (
     <div className="p-4 rounded-2xl border border-primary/30 bg-primary/5 space-y-3">
-      <p className="text-sm font-black text-white">บันทึกการคืนห้อง</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-slate-300">
+      <p className="text-sm font-black text-slate-900">บันทึกการคืนห้อง</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-slate-700">
         <label className="space-y-1">
           <span className="block font-bold">วันคืนห้อง</span>
           <ThaiDatePicker aria-label="วันที่คืนห้อง" max={todayBangkok()} value={returnDate} onChange={setReturnDate} className={`${inputClass} w-full`} />
@@ -398,14 +398,14 @@ function MoveOutJobs({ s, onDone }: { s: Settlement; onDone: () => void }) {
   return (
     <div className="p-4 rounded-2xl border border-sky-500/30 bg-sky-500/5 space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-black text-white">งานซ่อม / ทำความสะอาดของการย้ายออกนี้</p>
+        <p className="text-sm font-black text-slate-900">งานซ่อม / ทำความสะอาดของการย้ายออกนี้</p>
         <a href="/owner/maintenance" className="text-[11px] text-sky-300 underline">ไปบอร์ดงาน</a>
       </div>
       {s.jobs.length === 0 && <p className="text-slate-500">ยังไม่มีงาน</p>}
       {s.jobs.map((j) => (
         <div key={j.id} className="flex flex-wrap justify-between gap-2">
-          <span className="text-slate-300">#{j.id} {kindAndTopic(j.kind, j.issue_type)} · {JOB_STATE_TEXT[String(j.state)] || '-'}</span>
-          <span className="font-mono text-white">
+          <span className="text-slate-700">#{j.id} {kindAndTopic(j.kind, j.issue_type)} · {JOB_STATE_TEXT[String(j.state)] || '-'}</span>
+          <span className="font-mono text-slate-900 font-bold">
             {j.charge_decided ? `ตัดสินแล้ว ${baht(j.charge_amount)}${j.charge_reason === 'wear_and_tear' ? ' (ไม่เก็บ)' : ''}`
               : j.charge_proposed !== null ? `เสนอ ${baht(j.charge_proposed)} · รอตัดสิน` : '-'}
           </span>
@@ -526,7 +526,7 @@ function MoneyBlock({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
 
   return (
     <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 space-y-3 text-xs">
-      <p className="text-sm font-black text-white">เงินประกัน {m.projected ? '(ประมาณการก่อนหัก)' : ''}</p>
+      <p className="text-sm font-black text-slate-900">เงินประกัน {m.projected ? '(ประมาณการก่อนหัก)' : ''}</p>
       {m.deposit_needs_confirmation ? (
         <div className="space-y-2">
           <p className="text-rose-300 font-bold">สัญญานี้ไม่มีบิลค่าจอง/บิลเข้าอยู่ในระบบ — กรุณาตรวจและยืนยันยอดเงินประกันที่รับไว้จริง{m.suggested_deposit !== null ? ` (ค่าตั้งต้นจากสัญญา ${baht(m.suggested_deposit)})` : ''}</p>
@@ -543,11 +543,11 @@ function MoneyBlock({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div><p className="text-slate-400">เงินประกัน</p><p className="font-mono font-black text-white">{baht(m.deposit)}</p><p className="text-[10px] text-slate-500">{SOURCE_TEXT[m.deposit_source || ''] || ''}</p></div>
-          <div><p className="text-slate-400">หักชำระยอดค้าง</p><p className="font-mono font-black text-amber-300">{baht(m.offset)}</p></div>
-          <div><p className="text-slate-400">ยึดเงินประกัน</p><p className="font-mono font-black text-rose-300">{baht(m.forfeit)}</p></div>
-          <div><p className="text-slate-400">คืนผู้เช่า</p><p className="font-mono font-black text-emerald-400">{baht(m.refund)}</p>
-            {m.refund_due_date && <p className="text-[10px] text-slate-400">ภายใน {thaiDate(m.refund_due_date)}</p>}</div>
+          <div><p className="text-slate-500">เงินประกัน</p><p className="font-mono font-black text-slate-900">{baht(m.deposit)}</p><p className="text-[10px] text-slate-500">{SOURCE_TEXT[m.deposit_source || ''] || ''}</p></div>
+          <div><p className="text-slate-500">หักชำระยอดค้าง</p><p className="font-mono font-black text-amber-700">{baht(m.offset)}</p></div>
+          <div><p className="text-slate-500">ยึดเงินประกัน</p><p className="font-mono font-black text-rose-700">{baht(m.forfeit)}</p></div>
+          <div><p className="text-slate-500">คืนผู้เช่า</p><p className="font-mono font-black text-emerald-700">{baht(m.refund)}</p>
+            {m.refund_due_date && <p className="text-[10px] text-slate-500">ภายใน {thaiDate(m.refund_due_date)}</p>}</div>
         </div>
       )}
       {m.projected && s.outstanding_total > (m.deposit || 0) && m.deposit !== null && (

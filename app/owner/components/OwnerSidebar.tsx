@@ -17,33 +17,27 @@ interface OwnerSidebarProps {
 // New IA Sections as requested in Rule 9
 const navSections = [
   {
-    group: '1. การจัดการ (Management)',
+    group: '1. การดำเนินงาน (Operations)',
     items: [
       { href: '/owner/bookings', label: 'รายการจองห้องพัก', icon: '🔔' },
-      { href: '/owner/rooms', label: 'ผังห้องพัก', icon: '🚪' },
-      { href: '/owner/tenants', label: 'ทะเบียนผู้เช่า', icon: '👥' },
+      { href: '/owner/rooms', label: 'ศูนย์จัดการหอพัก', icon: '🏢' },
+      { href: '/owner/maintenance', label: 'แจ้งซ่อม / แม่บ้าน', icon: '🔧' },
       { href: '/owner/move-out', label: 'คำร้องขอย้ายออก', icon: '📦' },
     ],
   },
   {
-    group: '2. การเงินและสัญญา (Finance & Contract)',
+    group: '2. การเงินและรายงาน (Finance & Reports)',
     items: [
-      { href: '/owner/contracts', label: 'สัญญาเช่า', icon: '📝' },
-      { href: '/owner/meters', label: 'จดมิเตอร์น้ำ-ไฟ', icon: '⚡' },
-      { href: '/owner/billing', label: 'บิลค่าเช่ารายเดือน', icon: '💰' },
       { href: '/owner/accounting', label: 'บัญชีรายรับ-จ่าย', icon: '📈' },
       { href: '/owner/reports', label: 'รายงานหอพัก', icon: '📊' },
-      { href: '/owner/risk', label: 'วิเคราะห์ความเสี่ยง', icon: '🛡️' },
     ],
   },
   {
-    group: '3. บริการและระบบ (Services & Settings)',
+    group: '3. ตั้งค่าหอพัก (Settings)',
     items: [
-      { href: '/owner/chat', label: 'แชทลูกหอ', icon: '💬' },
-      { href: '/owner/maintenance', label: 'แจ้งซ่อม / แม่บ้าน', icon: '🔧' },
+      { href: '/owner/settings', label: 'ตั้งค่าข้อมูลหอพัก', icon: '⚙️' },
       { href: '/owner/rules', label: 'กฎและระเบียบหอ', icon: '⚖️' },
-      { href: '/owner/keepers', label: 'พนักงาน', icon: '🧹' },
-      { href: '/owner/settings', label: 'ตั้งค่าหอพัก', icon: '⚙️' },
+      { href: '/owner/keepers', label: 'จัดการพนักงาน', icon: '🧹' },
     ],
   },
 ];

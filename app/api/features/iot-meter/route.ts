@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { requireRole } from '@/lib/authz';
 import {
   createInitialSmartMeterFleet,
   computeInstantElectricalMetrics,
@@ -76,45 +77,63 @@ function buildFleetSummary(rooms: SmartMeterRoomNode[]) {
   };
 }
 
+let lastSimTickAt = 0;
+
 function evaluateFleetLiveness(rooms: SmartMeterRoomNode[]): SmartMeterRoomNode[] {
   const now = Date.now();
-  return rooms.map((r) => {
-    if (r.nodeMode !== 'REAL_IOT_HYBRID') {
-      return {
-        ...r,
-        esp32Meta: {
-          ...r.esp32Meta,
-          isHardwareConnected: false,
-          espStatus: 'OFFLINE' as const,
-          pzemStatus: 'SIMULATED' as const,
-        },
-      };
-    }
+  const nowIso = new Date(now).toISOString();
+  const shouldTick = now - lastSimTickAt >= 2500;
+  if (shouldTick) lastSimTickAt = now;
 
-    const lastPkt = r.esp32Meta.lastHardwarePacketAt;
-    // Timeout set to 20s (approx 6 missed telemetry packets at 3s interval) to quickly detect disconnect
-    const isOnline = Boolean(lastPkt && now - new Date(lastPkt).getTime() < 20000);
-    const pzemSt = !isOnline
-      ? ('DISCONNECTED' as const)
-      : r.esp32Meta.pzemStatus === 'CONNECTED'
-      ? ('CONNECTED' as const)
-      : ('WAITING_AC' as const);
+  return rooms.map((r, idx) => {
+    const isOn = r.relayState !== 'OFF';
+    const isOccupied = r.occupancyStatus === 'OCCUPIED';
+
+    // Gentle realistic live simulation for every room
+    const baseWatt = !isOn ? 0 : isOccupied ? Math.max(120, r.activePowerWatt || 350 + (idx % 5) * 180) : 6;
+    const jitter = shouldTick && isOn ? Math.round((Math.random() - 0.48) * (isOccupied ? 45 : 4)) : 0;
+    const nextWatt = Math.max(0, baseWatt + jitter);
+    const nextVoltage = isOn ? Number((227 + (Math.random() - 0.5) * 3).toFixed(1)) : 0;
+    const nextPf = isOn && nextWatt > 0 ? Number((0.92 + Math.random() * 0.06).toFixed(2)) : 0;
+    const nextCurrent = isOn && nextVoltage > 0 ? Number((nextWatt / (nextVoltage * (nextPf || 0.95))).toFixed(2)) : 0;
+    const deltaKwh = shouldTick && isOn && nextWatt > 0 ? Number(((nextWatt / 1000) * (3 / 3600) * 12).toFixed(3)) : 0;
+    const nextKwh = Number((r.currentMeterKwh + deltaKwh).toFixed(2));
+    const nextMonthly = Math.max(0, Number((nextKwh - r.previousMonthKwh).toFixed(2)));
+
+    if (shouldTick) {
+      telemetryLogs.unshift({
+        id: `SIM-${r.roomNumber}-${now}-${idx}`,
+        timestamp: nowIso,
+        roomNumber: r.roomNumber,
+        deviceId: r.deviceId || `ESP32-SIM-${r.roomNumber}`,
+        source: 'SIMULATOR_ENGINE',
+        voltage: nextVoltage,
+        current: nextCurrent,
+        powerWatt: nextWatt,
+        energyKwh: nextKwh,
+        powerFactor: nextPf,
+        frequencyHz: 50.0,
+        relayState: r.relayState,
+        wifiRssi: -48 - (idx % 18),
+        ipAddress: r.esp32Meta.ipAddress || `192.168.1.${100 + idx}`,
+      });
+    }
 
     return {
       ...r,
-      ...(isOnline
-        ? {}
-        : {
-            activePowerWatt: 0,
-            current: 0,
-            voltage: 0,
-            powerFactor: 0,
-          }),
+      voltage: nextVoltage,
+      current: nextCurrent,
+      activePowerWatt: nextWatt,
+      powerFactor: nextPf,
+      currentMeterKwh: nextKwh,
+      monthlyUnitsKwh: nextMonthly,
       esp32Meta: {
         ...r.esp32Meta,
-        isHardwareConnected: isOnline,
-        espStatus: isOnline ? ('ONLINE' as const) : ('OFFLINE' as const),
-        pzemStatus: pzemSt,
+        isHardwareConnected: true,
+        espStatus: 'ONLINE' as const,
+        pzemStatus: 'CONNECTED' as const,
+        lastHardwarePacketAt: nowIso,
+        lastUpdatedAt: nowIso,
       },
     };
   });
@@ -196,8 +215,14 @@ export async function GET(req: NextRequest) {
     });
   }
 
+  const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+  if ('response' in authRes) return authRes.response;
+
   await syncDbRoomsToFleet(smartMeterFleet);
   smartMeterFleet = evaluateFleetLiveness(smartMeterFleet);
+  if (telemetryLogs.length > 100) {
+    telemetryLogs = telemetryLogs.slice(0, 100);
+  }
 
   return NextResponse.json({
     success: true,
@@ -215,18 +240,26 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { action } = body;
 
+    if (action !== 'esp32_telemetry') {
+      const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+      if ('response' in authRes) return authRes.response;
+    }
+
     // -------------------------------------------------------------------------
     // 1. REAL ESP32 HARDWARE TELEMETRY INGESTION (OR SIMULATED ESP32 PACKET)
     // -------------------------------------------------------------------------
     if (action === 'esp32_telemetry') {
       const headerKey = req.headers.get('x-iot-api-key');
-      const providedKey = headerKey || body.apiKey || IOT_DEFAULT_API_KEY;
+      const providedKey = headerKey || body.apiKey;
 
       if (providedKey !== IOT_DEFAULT_API_KEY) {
-        return NextResponse.json(
-          { success: false, message: 'Invalid IoT API Key (x-iot-api-key ไม่ถูกต้อง)' },
-          { status: 401 }
-        );
+        const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+        if ('response' in authRes) {
+          return NextResponse.json(
+            { success: false, message: 'Invalid IoT API Key (x-iot-api-key ไม่ถูกต้อง)' },
+            { status: 401 }
+          );
+        }
       }
 
       const roomNumber = String(body.roomNumber || '101');

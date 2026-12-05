@@ -172,61 +172,56 @@ export default function TenantContractPage() {
               {activeContract.renewal_requested === 1 && ' — 🔔 แจ้งส่งคำขอต่อสัญญาแล้ว (รอเจ้าของหอพักดำเนินการ)'}
             </div>
 
-            <div className="p-8 lg:p-12 space-y-8">
-              <div className="flex flex-col md:flex-row justify-between items-start gap-6 pb-6 border-b border-border">
+            <div className="p-6 lg:p-8 space-y-6">
+              <div className="flex flex-col md:flex-row justify-between items-start gap-4 pb-5 border-b border-slate-100">
                 <div>
-                  <h2 className="text-3xl font-black text-foreground">สัญญาเช่าที่พักอาศัย</h2>
-                  <p className="text-muted-foreground text-sm font-medium mt-1">
-                    ห้องพักหมายเลข <span className="text-white font-bold text-lg">ห้อง {activeContract.room_number || '-'}</span>
+                  <h2 className="text-2xl font-black text-slate-900">สัญญาเช่าที่พักอาศัย</h2>
+                  <p className="text-slate-500 text-sm font-medium mt-1">
+                    ห้องพักหมายเลข <span className="text-slate-900 font-bold text-base">ห้อง {activeContract.room_number || '-'}</span>
                   </p>
                 </div>
-                <div className="bg-white/5 px-6 py-3 rounded-2xl border border-border text-right">
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">รหัสสัญญา</p>
-                  <p className="text-lg font-mono font-bold text-white">SD-CONTRACT-{activeContract.id.toString().padStart(4, '0')}</p>
+                <div className="text-left md:text-right">
+                  <p className="text-[11px] font-bold text-slate-500">รหัสสัญญา</p>
+                  <p className="text-base font-mono font-black text-slate-900">SD-CONTRACT-{activeContract.id.toString().padStart(4, '0')}</p>
                 </div>
               </div>
 
-              {/* Specs Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                <div className="bg-white/5 p-6 rounded-2xl border border-border">
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">ระยะเวลาเช่า</p>
-                  <p className="text-white font-bold text-sm">
+              {/* Specs Grid (Flat, no nested cards) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-5 border-b border-slate-100">
+                <div>
+                  <p className="text-[11px] font-bold text-slate-500 mb-1">ระยะเวลาเช่า</p>
+                  <p className="text-slate-900 font-bold text-sm">
                     {new Date(activeContract.start_date).toLocaleDateString('th-TH')} - {new Date(activeContract.end_date).toLocaleDateString('th-TH')}
                   </p>
                 </div>
 
-                <div className="bg-white/5 p-6 rounded-2xl border border-border">
-                  {/* commit 27: set by the dorm (ask the owner / manager to change it) */}
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">จำนวนผู้พักอาศัย</p>
-                  <p className="text-foreground font-black text-xl">{Number(activeContract.occupants) || 1} คน</p>
-                  <p className="text-[10px] text-muted-foreground mt-1">ค่าน้ำคิดตามจำนวนผู้พัก · ต้องการเปลี่ยนแจ้งเจ้าของหอ</p>
+                <div className="sm:border-l sm:border-slate-100 sm:pl-4">
+                  <p className="text-[11px] font-bold text-slate-500 mb-1">จำนวนผู้พักอาศัย</p>
+                  <p className="text-slate-900 font-black text-lg">{Number(activeContract.occupants) || 1} คน</p>
                 </div>
 
-                <div className="bg-white/5 p-6 rounded-2xl border border-border">
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">เงินประกันการเช่า (Deposit)</p>
-                  <p className="text-emerald-400 font-black text-xl">
+                <div className="sm:border-l sm:border-slate-100 sm:pl-4">
+                  <p className="text-[11px] font-bold text-slate-500 mb-1">เงินประกันการเช่า</p>
+                  <p className="text-emerald-700 font-black text-lg font-mono">
                     ฿{Number(activeContract.deposit_amount || 0).toLocaleString()}
                   </p>
                 </div>
 
-                <div className="bg-white/5 p-6 rounded-2xl border border-border">
-                  <p className="text-[10px] font-black text-muted-foreground uppercase tracking-widest mb-1">วันที่ทำสัญญา/บันทึก</p>
-                  <p className="text-white font-bold text-sm">
+                <div className="sm:border-l sm:border-slate-100 sm:pl-4">
+                  <p className="text-[11px] font-bold text-slate-500 mb-1">วันที่ทำสัญญา</p>
+                  <p className="text-slate-900 font-bold text-sm">
                     {new Date(activeContract.created_at).toLocaleDateString('th-TH')}
                   </p>
                 </div>
               </div>
 
-              {/* Uploaded Contract Document Attachment */}
-              <div className="p-8 bg-white/5 rounded-3xl border border-border space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              {/* Uploaded Contract Document Attachment (Flat) */}
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-lg font-black text-white flex items-center gap-2">
-                      <span>📄 เอกสารสัญญาเช่าฉบับจริง (Signed Document)</span>
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      สำเนาภาพถ่าย/ไฟล์สัญญาที่เซ็นรับรองร่วมกับเจ้าของหอพัก
-                      {activeContract.paper_signed_date ? ` · เซ็นวันที่ ${new Date(activeContract.paper_signed_date).toLocaleDateString('th-TH')}` : ''}
+                    <h3 className="text-base font-black text-slate-900">เอกสารสัญญาเช่าฉบับจริง</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {activeContract.paper_signed_date ? `เซ็นวันที่ ${new Date(activeContract.paper_signed_date).toLocaleDateString('th-TH')}` : 'สำเนาไฟล์สัญญาที่ลงนามแล้ว'}
                     </p>
                   </div>
 
@@ -236,9 +231,9 @@ export default function TenantContractPage() {
                       download={`contract_room_${activeContract.room_number}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-6 py-3 bg-primary text-white font-bold text-xs rounded-xl shadow-lg hover:brightness-110 transition-all flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+                      className="px-4 py-2 bg-primary text-white font-bold text-xs rounded-xl hover:brightness-110 transition-all cursor-pointer self-start sm:self-auto"
                     >
-                      📥 ดาวน์โหลดเอกสารสัญญา
+                      ดาวน์โหลดเอกสารสัญญา
                     </a>
                   )}
                 </div>

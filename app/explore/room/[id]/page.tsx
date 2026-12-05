@@ -323,7 +323,7 @@ export default function RoomBookingPage({ params }: { params: Promise<{ id: stri
       if (data.contractId) {
         setCreatedContractId(data.contractId);
       }
-      setStep(5);
+      router.push('/explore/booking-status');
     } catch (e: any) {
       console.error(e);
       await alert({

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
@@ -52,6 +52,38 @@ export default function SignupContent() {
   const [usernameAvailable, setUsernameAvailable] = useState<boolean | null>(null);
   const [checkingName, setCheckingName] = useState(false);
   const nameCheckTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const onAutoFill = () => {
+      const suffix = Math.floor(100 + Math.random() * 900);
+      setFields((prev) => ({
+        ...prev,
+        username: `demo_user_${suffix}`,
+        email: `demo_${suffix}@kesorn.com`,
+      }));
+      setPhone('0891234567');
+      setParentPhone('0819876543');
+      setParty({
+        title: 'นาย',
+        firstName: 'ธนกฤต',
+        lastName: 'ใจดี',
+        houseNo: '99/1',
+        moo: '2',
+        soi: '-',
+        road: 'พหลโยธิน',
+        subdistrict: 'แม่กา',
+        district: 'เมืองพะเยา',
+        province: 'พะเยา',
+        postcode: '56000',
+      });
+      setPdpaConsent(true);
+      setUsernameAvailable(true);
+      setEmailAvailable(true);
+      setMessage('');
+    };
+    window.addEventListener('demo:autofill-signup', onAutoFill);
+    return () => window.removeEventListener('demo:autofill-signup', onAutoFill);
+  }, []);
 
   const checkUsernameAvailability = (val: string) => {
     setUsernameAvailable(null);
@@ -188,6 +220,9 @@ export default function SignupContent() {
 
         if (typeof window !== 'undefined') {
           localStorage.setItem('userEmail', fields.email.toLowerCase().trim());
+          localStorage.setItem('userRole', data.data?.role || 'guest');
+          localStorage.setItem('userName', data.data?.name || fields.username.trim());
+          if (data.data?.id) localStorage.setItem('userId', String(data.data.id));
         }
 
         setFormState('success');

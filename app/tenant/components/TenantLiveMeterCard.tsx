@@ -91,43 +91,43 @@ export default function TenantLiveMeterCard({ roomNumber }: TenantLiveMeterCardP
         </div>
       </div>
 
-      {/* Real-time Electrical Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-secondary/40 border border-border p-4 rounded-2xl text-center">
-          <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1">
+      {/* Real-time Electrical Metrics Strip (Flat, no nested cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 border-t border-slate-100 pt-3">
+        <div className="py-2 px-3 text-center">
+          <span className="block text-[10px] font-bold text-slate-500 mb-0.5">
             กำลังไฟฟ้าขณะนี้
           </span>
-          <span className="text-2xl font-black text-foreground font-mono">
+          <span className="text-xl font-black text-slate-900 font-mono">
             {meterData?.activePowerWatt ?? 0}
           </span>
-          <span className="text-xs font-bold text-muted-foreground ml-1">W</span>
+          <span className="text-xs font-bold text-slate-400 ml-1">W</span>
         </div>
 
-        <div className="bg-secondary/40 border border-border p-4 rounded-2xl text-center">
-          <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1">
+        <div className="py-2 px-3 text-center">
+          <span className="block text-[10px] font-bold text-slate-500 mb-0.5">
             แรงดันไฟฟ้า (V)
           </span>
-          <span className="text-2xl font-black text-foreground font-mono">
+          <span className="text-xl font-black text-slate-900 font-mono">
             {meterData ? meterData.voltage.toFixed(1) : '228.0'}
           </span>
-          <span className="text-xs font-bold text-muted-foreground ml-1">V</span>
+          <span className="text-xs font-bold text-slate-400 ml-1">V</span>
         </div>
 
-        <div className="bg-secondary/40 border border-border p-4 rounded-2xl text-center">
-          <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1">
+        <div className="py-2 px-3 text-center">
+          <span className="block text-[10px] font-bold text-slate-500 mb-0.5">
             หน่วยสะสมเดือนนี้
           </span>
-          <span className="text-2xl font-black text-cyan-600 dark:text-cyan-400 font-mono">
+          <span className="text-xl font-black text-cyan-700 font-mono">
             {meterData ? meterData.monthlyUnitsKwh.toFixed(1) : '0.0'}
           </span>
-          <span className="text-xs font-bold text-muted-foreground ml-1">kWh</span>
+          <span className="text-xs font-bold text-slate-400 ml-1">kWh</span>
         </div>
 
-        <div className="bg-secondary/40 border border-border p-4 rounded-2xl text-center">
-          <span className="block text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1">
+        <div className="py-2 px-3 text-center">
+          <span className="block text-[10px] font-bold text-slate-500 mb-0.5">
             ประมาณการค่าไฟ
           </span>
-          <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 font-mono">
+          <span className="text-xl font-black text-emerald-700 font-mono">
             ฿{estimatedCost}
           </span>
           <span className="text-xs font-bold text-muted-foreground ml-1">บาท</span>

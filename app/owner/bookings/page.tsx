@@ -76,14 +76,16 @@ interface Booking {
   steps?: BookingSteps;
 }
 
-type TabKey = 's1' | 's2' | 's3' | 's4' | 'ACTIVE' | 'CLOSED' | 'LEGACY' | 'ALL';
+type TabKey = 'ACTION' | 'WAITING' | 'ACTIVE' | 'CLOSED' | 'ALL';
 
-/** The tab a booking belongs to, from its step */
+/** The tab a booking belongs to, grouped for a clean single-view workflow */
 const tabOf = (b: { steps?: BookingSteps }): TabKey => {
   const s = b.steps;
   if (!s) return 'ALL';
-  if (s.phase === 'step') return `s${s.current}` as TabKey;
-  return s.phase === 'active' ? 'ACTIVE' : s.phase === 'closed' ? 'CLOSED' : 'LEGACY';
+  if (s.phase === 'step') {
+    return s.current === 1 || s.current === 3 ? 'ACTION' : 'WAITING';
+  }
+  return s.phase === 'active' ? 'ACTIVE' : 'CLOSED';
 };
 
 export default function OwnerBookingsPage() {
@@ -96,7 +98,7 @@ export default function OwnerBookingsPage() {
   
   // Filter tabs: 8.1 PendingContract, 8.2 PendingFirstBill, 8.3 Active, 8.4 Cancelled, All
   // commit 28-4: tabs by step (lib/booking-steps.ts) — s1…s7, in effect, cancelled / expired, older contracts, all
-  const [activeTab, setActiveTab] = useState<TabKey>('s1');
+  const [activeTab, setActiveTab] = useState<TabKey>('ACTION');
   const [inspectId, setInspectId] = useState<number | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -506,65 +508,50 @@ export default function OwnerBookingsPage() {
   });
   const countOf = (k: TabKey) => bookings.filter((b) => tabOf(b) === k).length;
   const TABS: { key: TabKey; label: string; color: string }[] = [
-    ...([1, 2, 3, 4] as StepNo[]).map((n) => ({ key: `s${n}` as TabKey, label: `${n} ${STEP_SHORT[n]}`, color: STEP_COLOR[n].dot })),
-    { key: 'ACTIVE', label: 'มีผลแล้ว', color: STEP_COLOR.active.dot },
-    { key: 'CLOSED', label: 'ยกเลิก / หมดเวลา', color: STEP_COLOR.closed.dot },
-    ...(countOf('LEGACY') > 0 ? [{ key: 'LEGACY' as TabKey, label: 'สัญญาแบบเดิม', color: STEP_COLOR.legacy.dot }] : []),
+    { key: 'ACTION', label: 'ต้องดำเนินการ', color: 'bg-primary' },
+    { key: 'WAITING', label: 'รอผู้เช่า', color: 'bg-amber-500' },
+    { key: 'ACTIVE', label: 'เข้าอยู่แล้ว', color: 'bg-emerald-500' },
+    { key: 'CLOSED', label: 'ปิดรายการ', color: 'bg-slate-400' },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-8 lg:p-10 space-y-8">
+    <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-6 lg:p-8 space-y-5">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-6 right-6 z-50 px-6 py-4 rounded-2xl shadow-2xl font-bold text-sm border flex items-center gap-3 ${
-          toast.type === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-300 text-rose-800'
+        <div className={`fixed top-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-lg font-bold text-sm border flex items-center gap-2.5 ${
+          toast.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
-          <span>{toast.type === 'success' ? '✅' : '⚠️'}</span>
           <span>{toast.message}</span>
         </div>
       )}
 
       {/* New booking requests since the page was opened (commit 28a) */}
       {newRequests > 0 && (
-        <div role="status" className="flex items-center justify-between gap-3 px-5 py-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 text-sm font-bold shadow-xs">
-          <span>🛎️ มีคำขอจองใหม่ {newRequests} รายการ</span>
+        <div role="status" className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+          <span>มีคำขอจองใหม่ {newRequests} รายการ</span>
           <span className="flex gap-2">
-            <button onClick={() => { setActiveTab('s1'); setNewRequests(0); }} className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black">ดูคำขอ</button>
-            <button onClick={() => setNewRequests(0)} className="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">ปิด</button>
+            <button onClick={() => { setActiveTab('ACTION'); setNewRequests(0); }} className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">ดูคำขอ</button>
+            <button onClick={() => setNewRequests(0)} className="px-3 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold">ปิด</button>
           </span>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">🔔</span>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">รายการจองห้องพัก (Booking Pipeline)</h1>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => fetchBookings()}
-            className="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 shadow-xs transition-all flex items-center gap-2"
-          >
-            <span>🔄</span>
-            <span>รีเฟรช</span>
-          </button>
-        </div>
+      <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200">
+        <h1 className="text-2xl font-black text-slate-900 tracking-tight">รายการจองห้องพัก</h1>
+        <button
+          onClick={() => fetchBookings()}
+          className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl border border-slate-200 shadow-xs transition-all"
+        >
+          รีเฟรช
+        </button>
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-        {/* Tabs by step (commit 28-4) */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 md:pb-0" role="tablist" aria-label="ขั้นตอน">
+      <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 md:pb-0" role="tablist" aria-label="สถานะการจอง">
           {TABS.map((tab) => {
             const count = countOf(tab.key);
-            const isPendingStep = ['s1', 's2', 's3', 's4'].includes(tab.key);
-            const hasPending = isPendingStep && count > 0;
             const isSelected = activeTab === tab.key;
 
             return (
@@ -573,46 +560,32 @@ export default function OwnerBookingsPage() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => setActiveTab(tab.key)}
-                className={`relative px-3.5 py-2.5 rounded-xl text-xs font-black transition-all whitespace-nowrap flex items-center gap-2 ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 ${
                   isSelected
                     ? 'bg-primary text-white shadow-xs'
-                    : hasPending
-                    ? 'bg-rose-50 text-slate-900 hover:bg-rose-100 border border-rose-300 shadow-xs'
-                    : 'bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200'
+                    : 'bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-slate-200'
                 }`}
               >
-                <span className={`w-2 h-2 rounded-full ${tab.color}`} />
+                <span className={`w-2 h-2 rounded-full ${isSelected ? 'bg-white' : tab.color}`} />
                 <span>{tab.label}</span>
-                {hasPending ? (
-                  <span
-                    className={`min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-black font-mono flex items-center justify-center shadow-md animate-pulse ml-0.5 ${
-                      isSelected
-                        ? 'bg-rose-500 text-white ring-2 ring-white shadow-rose-900/30'
-                        : 'bg-rose-600 text-white ring-2 ring-rose-200 shadow-rose-600/30'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                ) : (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono ${
-                      isSelected
-                        ? 'bg-white/20 text-white'
-                        : count > 0
-                        ? 'bg-slate-200 text-slate-700 font-bold'
-                        : 'bg-slate-100 text-slate-400 font-normal'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    isSelected
+                      ? 'bg-white/20 text-white'
+                      : count > 0
+                      ? 'bg-slate-100 text-slate-700'
+                      : 'bg-slate-50 text-slate-400'
+                  }`}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}
           <button
             onClick={() => setActiveTab('ALL')}
-            className={`px-3 py-2.5 rounded-xl text-xs font-black transition-all whitespace-nowrap ${
-              activeTab === 'ALL' ? 'bg-primary text-white shadow-xs' : 'bg-slate-50 text-slate-600 hover:text-slate-900 border border-slate-200'
+            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+              activeTab === 'ALL' ? 'bg-primary text-white shadow-xs' : 'bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-slate-200'
             }`}
           >
             ทั้งหมด ({bookings.length})
@@ -760,7 +733,7 @@ export default function OwnerBookingsPage() {
                   </div>
 
                   {/* Right Column: Financials & Context Actions (lg:col-span-5) */}
-                  <div className="lg:col-span-5 bg-slate-50/90 rounded-2xl p-3.5 border border-slate-200/80 space-y-3">
+                  <div className="lg:col-span-5 lg:border-l lg:border-slate-100 lg:pl-5 space-y-3">
                     {/* Financial Summary */}
                     <div className="space-y-1">
                       <div className="flex justify-between items-baseline text-xs">
@@ -1078,7 +1051,7 @@ export default function OwnerBookingsPage() {
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4 custom-scrollbar">
               {/* Personal Info */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+              <div className="py-3 border-b border-slate-100 space-y-3">
                 <h4 className="text-xs font-black uppercase tracking-widest text-primary">ข้อมูลผู้เช่า</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
@@ -1101,7 +1074,7 @@ export default function OwnerBookingsPage() {
               </div>
 
               {/* Contract Terms */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs">
+              <div className="py-3 space-y-2 text-xs">
                 <h4 className="text-xs font-black uppercase tracking-widest text-primary">เงื่อนไขสัญญาเช่า</h4>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex justify-between py-1 border-b border-slate-200/60">
@@ -1184,7 +1157,7 @@ export default function OwnerBookingsPage() {
               <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5 custom-scrollbar">
                 
                 {/* 1. Signed Paper Section */}
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
+                <div className="py-3 border-b border-slate-100 space-y-4">
                   <div className="flex items-center justify-between">
                     <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">1. สัญญาเช่าที่ลงนาม</h4>
                     <a
@@ -1343,7 +1316,7 @@ export default function OwnerBookingsPage() {
                 </div>
 
                 {/* 2. Move-in Bill & Starting Meter Section */}
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
+                <div className="py-3 border-b border-slate-100 space-y-4">
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">2. บิลค่าแรกเข้า & เลขมิเตอร์ไฟฟ้าเริ่มต้น</h4>
 
                   {combinedSignIssueBooking.start_date && new Date(combinedSignIssueBooking.start_date) < new Date(todayBangkok) && (
@@ -1554,7 +1527,7 @@ export default function OwnerBookingsPage() {
             <form onSubmit={handleIssueMoveIn} className="flex-1 flex flex-col min-h-0 overflow-hidden">
               <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5 custom-scrollbar">
                 {issueBooking.move_in && (
-                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                  <div className="py-3 border-b border-slate-100 space-y-3">
                     <p className="text-xs font-bold text-slate-700">บิลค่าแรกเข้าที่จะส่งไปยังผู้จอง (คำนวณจากราคาห้อง):</p>
                     <div className="flex justify-between text-xs text-slate-500">
                       <span>ค่าห้องเดือนแรก (เต็มเดือน):</span>
@@ -1576,7 +1549,7 @@ export default function OwnerBookingsPage() {
                 )}
 
                 {/* Tenant on the contract: confirmed in step 3 and printed on the signed paper (commit 28-3) — read only here */}
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
+                <div className="py-3 space-y-1.5">
                   <p className="text-xs font-black text-slate-900">ข้อมูลในสัญญา (ยืนยันแล้วในขั้น 3 · ตรงกับสัญญาที่ลงนาม)</p>
                   <p className="text-[11px] text-slate-600">ผู้เช่า: <span className="font-bold text-slate-900">{issueBooking.guest_name}</span></p>
                   <p className="text-[11px] text-slate-600">ที่อยู่: <span className="font-bold text-slate-900">{issueBooking.tenant_address || '-'}</span></p>
@@ -1865,7 +1838,7 @@ export default function OwnerBookingsPage() {
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-4 custom-scrollbar">
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+              <div className="py-3 border-b border-slate-100 space-y-3">
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-slate-500">สถานะบิล:</span>
                   <span className={`px-3 py-1 rounded-full text-xs font-black ${
@@ -1885,7 +1858,7 @@ export default function OwnerBookingsPage() {
                 </div>
               </div>
 
-              <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 text-xs">
+              <div className="py-3 space-y-3 text-xs">
                 {previewBillModal.start_meter_reading !== null && previewBillModal.start_meter_reading !== undefined && (
                   <div className="p-3 bg-white rounded-xl border border-slate-200 space-y-1 mb-2">
                     <div className="flex justify-between items-center">

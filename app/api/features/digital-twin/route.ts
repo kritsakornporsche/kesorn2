@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { requireRole } from '@/lib/authz';
 import { dynamicQrHistory } from '@/lib/features/dynamic-bill-qr';
 
 async function sendWebPushToAllSubscriptions(payload: any) {
@@ -480,6 +481,8 @@ function getPushLogs(): ResearcherPushLogItem[] {
 
 export async function GET() {
   try {
+    const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+    if ('response' in authRes) return authRes.response;
     const roomsMap = getTwinRoomsMap();
     const pushLogs = getPushLogs();
 
@@ -552,6 +555,8 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+    if ('response' in authRes) return authRes.response;
     const body = await req.json();
     const { action, roomNumber } = body;
     const roomsMap = getTwinRoomsMap();

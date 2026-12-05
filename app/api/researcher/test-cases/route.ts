@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
+import { requireRole } from '@/lib/authz';
 
 export async function GET() {
+  const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
+  if ('response' in authRes) return authRes.response;
   const startTime = Date.now();
   const sql = getDb();
 

@@ -77,7 +77,7 @@ export async function meterReminder(sql: any, now: Date) {
   return toStaff(sql, `meter:${cycle}`, {
     title: 'เตือนจดมิเตอร์ประจำเดือน',
     message: `ยังไม่ได้จดมิเตอร์รอบ ${thaiCycle(cycle)} อีก ${missing} ห้อง — จดภายในสิ้นเดือนเพื่อออกบิลรายเดือน (ห้องที่ไม่จดจะไม่ออกบิล)`,
-    link: '/owner/meters/record',
+    link: '/owner/billing/record',
     type: 'meter_reminder',
   }, now);
 }

@@ -7,15 +7,12 @@ import { handleSignOut } from '@/lib/auth-client';
 import NotificationsPopover from '@/components/NotificationsPopover';
 
 const navItems = [
-  { href: '/tenant', label: 'หน้าหลัก', icon: '🏠', sublabel: 'ข้อมูลห้องพักและสถานะ', exact: true },
-  { href: '/explore/booking-status', label: 'สถานะการจอง', icon: '📋', sublabel: 'ตรวจสอบ/ยกเลิกการจองห้องพัก' },
-  { href: '/tenant/billing', label: 'บิลค่าเช่า', icon: '🧾', sublabel: 'ค่าเช่า ค่าน้ำ ค่าไฟ' },
-  { href: '/tenant/maintenance', label: 'แจ้งซ่อม / ทำความสะอาด', icon: '🔧', sublabel: 'แจ้งปัญหาและบริการทำความสะอาด' },
-  { href: '/tenant/chat', label: 'แชทหอพัก', icon: '💬', sublabel: 'สนทนากับเจ้าของหอพัก' },
-  { href: '/tenant/contract', label: 'สัญญาเช่า', icon: '📝', sublabel: 'เงื่อนไขและวันหมดอายุ' },
-  { href: '/tenant/announcements', label: 'ประกาศข่าวสาร', icon: '📢', sublabel: 'ข่าวสารจากหอพัก' },
-  { href: '/tenant/move-out', label: 'แจ้งย้ายออก', icon: '🚪', sublabel: 'คำขอย้ายออกล่วงหน้า' },
-  { href: '/', label: 'แนะนำหอเกษร 2', icon: '🏢', sublabel: 'ข้อมูลหอพักและสิ่งอำนวยความสะดวก' },
+  { href: '/tenant', label: 'หน้าหลัก', icon: '🏠', exact: true },
+  { href: '/tenant/billing', label: 'บิลค่าเช่า', icon: '🧾' },
+  { href: '/tenant/maintenance', label: 'แจ้งซ่อม / ทำความสะอาด', icon: '🔧' },
+  { href: '/tenant/contract', label: 'สัญญาเช่า', icon: '📝' },
+  { href: '/tenant/announcements', label: 'ประกาศข่าวสาร', icon: '📢' },
+  { href: '/tenant/move-out', label: 'แจ้งย้ายออก', icon: '🚪' },
 ];
 
 
@@ -102,7 +99,7 @@ export default function TenantSidebar({
               </div>
             </div>
 
-            {/* Nav Items */}
+            {/* Nav Items (Owner Sidebar Style) */}
             <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
               {navItems.map((item) => {
                 const isActive = item.exact
@@ -112,56 +109,30 @@ export default function TenantSidebar({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`group flex items-center gap-3 px-3.5 py-3 rounded-2xl transition-all ${
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-all ${
                       isActive
-                        ? 'bg-emerald-500/10 border border-emerald-500/30 shadow-sm'
-                        : 'hover:bg-secondary/70 border border-transparent'
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 transition-transform group-hover:scale-105 shadow-sm ${
-                        isActive
-                          ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-emerald-500/30'
-                          : 'bg-secondary text-foreground'
-                      }`}
-                    >
-                      {item.icon}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className={`text-sm font-bold leading-tight truncate ${
-                          isActive
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-foreground group-hover:text-foreground'
-                        }`}
-                      >
-                        {item.label}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground truncate font-medium mt-0.5">
-                        {item.sublabel}
-                      </p>
-                    </div>
-                    {isActive && (
-                      <span className="w-1.5 h-5 rounded-full bg-emerald-500 shrink-0" />
-                    )}
+                    <span className="text-base shrink-0">{item.icon}</span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
             </nav>
 
             {/* Sign Out Footer */}
-            <div className="px-3 pb-4 pt-2 border-t border-border/60 shrink-0">
+            <div className="px-3 pb-4 pt-2 border-t border-slate-100 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
                   handleSignOut('/');
                 }}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/20 text-rose-600 dark:text-rose-400 font-bold text-sm transition-all active:scale-[0.98] cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-xs transition-all cursor-pointer"
               >
-                <span className="w-10 h-10 rounded-xl bg-rose-500/15 flex items-center justify-center text-lg shrink-0">
-                  🚪
-                </span>
+                <span>🚪</span>
                 <span>ออกจากระบบ</span>
               </button>
             </div>

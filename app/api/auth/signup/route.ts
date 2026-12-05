@@ -36,9 +36,9 @@ export async function POST(request: Request) {
     }
 
     // ── Validate password strength ────────────────────────────────────────────
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
-        { success: false, message: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' },
+        { success: false, message: 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร' },
         { status: 400 }
       );
     }
