@@ -60,9 +60,17 @@ export default function ContractPrintPage({ params, searchParams }: { params: Pr
       <div id="contract-print-hint" className="no-print max-w-[210mm] mx-auto mb-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-slate-700">สัญญาเช่า เลขที่ {contractId}</p>
-          <button onClick={printNow} disabled={data.draft} title={data.draft ? 'พิมพ์ได้หลังหอพักยืนยันข้อมูลสัญญา' : undefined} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed">
-            🖨️ พิมพ์ / บันทึกเป็น PDF
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/contracts/${contractId}/word`}
+              className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-md text-sm font-bold"
+            >
+              📄 ดาวน์โหลด Word (.doc)
+            </a>
+            <button onClick={printNow} disabled={data.draft} title={data.draft ? 'พิมพ์ได้หลังหอพักยืนยันข้อมูลสัญญา' : undefined} className="px-4 py-2 bg-slate-900 text-white rounded-md text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed">
+              🖨️ พิมพ์ / บันทึกเป็น PDF
+            </button>
+          </div>
         </div>
         {/* commit 28-6: the settings that keep the PDF the same on every computer */}
         <p className="px-3 py-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 text-sm font-bold">

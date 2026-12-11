@@ -466,24 +466,27 @@ export default function RoomsManagement() {
         </div>
       </div>
 
-      {/* Hero Stats (Compact) */}
-      <div className="px-6 sm:px-10 py-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-        {[
-          { label: 'ยูนิตทั้งหมด', val: stats.total, color: 'bg-primary/10 text-primary border-primary/20', icon: '🏢' },
-          { label: 'ห้องว่าง', val: stats.available, color: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20', icon: '✨' },
-          { label: 'มีผู้เช่าแล้ว', val: stats.occupied, color: 'bg-blue-500/10 text-blue-600 border-blue-500/20', icon: '🔑' },
-          { label: 'รอตรวจสภาพ', val: stats.maintenance, color: 'bg-amber-500/10 text-amber-600 border-amber-500/20', icon: '🛠️' },
-        ].map((s, i) => (
-          <div key={i} className="bg-card px-3.5 py-2.5 rounded-2xl border border-border shadow-2xs flex items-center gap-2.5 hover:border-primary/40 transition-colors">
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 border ${s.color}`}>
-              {s.icon}
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider truncate">{s.label}</p>
-              <h3 className="text-base sm:text-lg font-black text-foreground leading-none mt-0.5">{s.val}</h3>
-            </div>
-          </div>
-        ))}
+      {/* Compact Stats Text Line */}
+      <div className="px-6 sm:px-10 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span>🏢 ยูนิตทั้งหมด</span>
+          <strong className="font-black text-foreground">{stats.total}</strong>
+        </span>
+        <span className="text-border">•</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span>✨ ห้องว่าง</span>
+          <strong className="font-black text-emerald-600">{stats.available}</strong>
+        </span>
+        <span className="text-border">•</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span>🔑 มีผู้เช่าแล้ว</span>
+          <strong className="font-black text-blue-600">{stats.occupied}</strong>
+        </span>
+        <span className="text-border">•</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span>🛠️ รอตรวจสภาพ</span>
+          <strong className="font-black text-amber-600">{stats.maintenance}</strong>
+        </span>
       </div>
 
       {/* Filter & Search Section */}
@@ -549,7 +552,7 @@ export default function RoomsManagement() {
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
             {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-              <div key={i} className="bg-card h-[380px] rounded-[40px] border border-border animate-pulse flex flex-col p-6">
+              <div key={i} className="bg-card h-[380px] rounded-lg border border-border animate-pulse flex flex-col p-6">
                 <div className="bg-white/5 h-48 rounded-3xl mb-6" />
                 <div className="h-6 bg-white/5 w-2/3 rounded-lg mb-4" />
                 <div className="h-4 bg-white/5 w-1/2 rounded-lg" />
@@ -644,6 +647,12 @@ export default function RoomsManagement() {
                       </td>
                       <td className="px-5 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/owner/rooms/${room.id}`}
+                            className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[10px] font-bold transition-colors"
+                          >
+                            📊 รายละเอียด
+                          </Link>
                           <button
                             type="button"
                             onClick={() => setHubRoom(room)}
@@ -717,7 +726,7 @@ export default function RoomsManagement() {
               return (
               <div 
                 key={room.id} 
-                className="bg-card rounded-[40px] border border-border shadow-md shadow-[#DCD3C6]/10 overflow-hidden group hover:shadow-2xl hover:border-primary hover:-translate-y-2 transition-all duration-500 flex flex-col"
+                className="bg-card rounded-lg border border-border shadow-md shadow-[#DCD3C6]/10 overflow-hidden group hover:shadow-2xl hover:border-primary hover:-translate-y-2 transition-all duration-500 flex flex-col"
               >
                 {/* Image Placeholder / Real Image */}
                 <div className="relative h-40 w-full bg-card overflow-hidden">
@@ -906,14 +915,22 @@ export default function RoomsManagement() {
                       </div>
                    </div>
 
-                   {canEdit && (<div className="mt-auto pt-4 border-t border-border/60">
-                      <button 
-                        onClick={() => handleEdit(room)}
-                        className="w-full bg-secondary text-foreground py-2.5 rounded-xl text-xs font-bold border border-border hover:bg-primary hover:text-white transition-all active:scale-95 cursor-pointer"
+                   <div className="mt-auto pt-4 border-t border-border/60 flex items-center gap-2">
+                      <Link
+                        href={`/owner/rooms/${room.id}`}
+                        className="flex-1 text-center bg-primary/10 text-primary py-2.5 rounded-xl text-xs font-bold border border-primary/20 hover:bg-primary hover:text-white transition-all active:scale-95"
                       >
-                         แก้ไขข้อมูล
-                      </button>
-                   </div>)}
+                        📊 ดูรายละเอียด
+                      </Link>
+                      {canEdit && (
+                        <button 
+                          onClick={() => handleEdit(room)}
+                          className="flex-1 bg-secondary text-foreground py-2.5 rounded-xl text-xs font-bold border border-border hover:bg-primary hover:text-white transition-all active:scale-95 cursor-pointer"
+                        >
+                           แก้ไขข้อมูล
+                        </button>
+                      )}
+                   </div>
                 </div>
               </div>
             )})}
@@ -924,7 +941,7 @@ export default function RoomsManagement() {
       {/* CRUD Modal - Premium Redesign (Cleaned up: Removed icons, subtitles, 2x preset, OCPB notice, and summary card per user request) */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-300">
-          <div className="bg-card rounded-3xl sm:rounded-[36px] w-full max-w-5xl xl:max-w-6xl overflow-hidden shadow-2xl animate-in zoom-in slide-in-from-bottom duration-500 border border-border max-h-[94vh] flex flex-col">
+          <div className="bg-card rounded-3xl sm:rounded-lg w-full max-w-5xl xl:max-w-6xl overflow-hidden shadow-2xl animate-in zoom-in slide-in-from-bottom duration-500 border border-border max-h-[94vh] flex flex-col">
              {/* Header - Clean without icon & subtitle */}
              <div className="bg-card border-b border-border px-6 py-4 sm:px-8 sm:py-4 flex items-center justify-between relative shrink-0">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight text-foreground">

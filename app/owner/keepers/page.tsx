@@ -199,13 +199,13 @@ export default function KeepersManagement() {
             {[1, 2, 3].map(i => <div key={i} className="h-48 bg-white border border-slate-200 rounded-3xl animate-pulse" />)}
           </div>
         ) : keepers.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-[40px] border-2 border-dashed border-slate-200">
+          <div className="text-center py-20 bg-white rounded-lg border-2 border-dashed border-slate-200">
             <p className="text-slate-500 font-bold">ยังไม่มีบัญชีพนักงาน</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {keepers.map((keeper) => (
-              <div key={keeper.id} className={`bg-white rounded-[32px] p-6 shadow-xs border border-slate-200 hover:shadow-md transition-all group ${keeper.is_active ? '' : 'opacity-60'}`}>
+              <div key={keeper.id} className={`bg-white rounded-lg p-6 shadow-xs border border-slate-200 hover:shadow-md transition-all group ${keeper.is_active ? '' : 'opacity-60'}`}>
                 <div className="flex justify-between items-start mb-6">
                   <div className={`p-3 rounded-2xl ${keeper.position === 'Maid' ? 'bg-rose-50 text-rose-600' : keeper.position === 'Manager' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
                     {keeper.position === 'Maid' ? (
@@ -267,7 +267,7 @@ export default function KeepersManagement() {
       {/* Modal Tooltip */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[40px] w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in duration-300">
+          <div className="bg-white rounded-lg w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in duration-300">
             <div className="p-10">
               <h2 className="text-2xl font-black mb-6 text-slate-900">{editingKeeper ? 'แก้ไขข้อมูลพนักงาน' : 'เพิ่มพนักงานใหม่'}</h2>
               

@@ -283,7 +283,7 @@ export default function SignupContent() {
         </div>
 
         {formState === 'success' && createdUser ? (
-          <div className="space-y-6 sm:space-y-8 bg-card rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-10 border border-border shadow-xl text-center">
+          <div className="space-y-6 sm:space-y-8 bg-card rounded-lg sm:rounded-lg p-6 sm:p-10 border border-border shadow-xl text-center">
             <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4 sm:mb-6">
               <svg className="w-10 h-10 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
@@ -294,7 +294,7 @@ export default function SignupContent() {
             <p className="text-xs text-muted-foreground font-bold">ระบบกำลังพาคุณไปยังหน้าหลัก...</p>
           </div>
         ) : (
-          <div className="bg-card rounded-[2rem] sm:rounded-[2.5rem] p-5 sm:p-8 border border-border shadow-2xl">
+          <div className="bg-card rounded-lg sm:rounded-lg p-5 sm:p-8 border border-border shadow-2xl">
             <form onSubmit={handleSubmit} className="space-y-6">
               
               {/* ส่วนที่ 1: บัญชีผู้ใช้ */}

@@ -162,7 +162,7 @@ export default function OwnerSidebar({ isOpen, onClose }: OwnerSidebarProps) {
       </div>
 
       {/* Nav Menu Groups */}
-      <div className="flex-1 overflow-y-auto px-2 py-1 space-y-4 scrollbar-thin scrollbar-thumb-slate-200">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-1 space-y-4 scrollbar-thin scrollbar-thumb-slate-200">
         {navSections.map((section, idx) => (
           <div key={idx} className="space-y-1">
             {!isCollapsed && (

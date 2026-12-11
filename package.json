@@ -9,7 +9,9 @@
     "dev": "next dev -p 3000",
     "build": "next build --webpack",
     "start": "next start -p 3000",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "node scripts/typecheck.js",
+    "verify": "npm run typecheck"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4",

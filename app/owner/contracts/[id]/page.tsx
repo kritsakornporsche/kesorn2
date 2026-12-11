@@ -264,7 +264,7 @@ export default function OwnerContractDetailPage({ params }: { params: Promise<{ 
       </div>
 
       {/* Contract Detail Card */}
-      <div className="bg-white border border-slate-200 rounded-[3rem] p-8 sm:p-12 shadow-xs space-y-8">
+      <div className="bg-white border border-slate-200 rounded-lg p-8 sm:p-12 shadow-xs space-y-8">
         
         {/* Info Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pb-8 border-b border-slate-200">

@@ -48,6 +48,7 @@ export default function BillingRecordPage() {
   const [loading, setLoading] = useState(true);
   const [syncingAllIot, setSyncingAllIot] = useState(false);
   const [billingCycle, setBillingCycle] = useState('');
+  const [maxCycle, setMaxCycle] = useState('');
 
   // Current room input state
   const [inputReading, setInputReading] = useState<string>('');
@@ -73,11 +74,14 @@ export default function BillingRecordPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const fetchRooms = async () => {
+  const fetchRooms = async (targetCycle?: string) => {
     try {
       setLoading(true);
+      const summaryUrl = targetCycle
+        ? `/api/owner/meters/summary?cycle=${encodeURIComponent(targetCycle)}`
+        : '/api/owner/meters/summary';
       const [res, iotRes] = await Promise.all([
-        fetch('/api/owner/meters/summary'),
+        fetch(summaryUrl),
         fetch('/api/features/iot-meter').catch(() => null),
       ]);
 
@@ -98,6 +102,7 @@ export default function BillingRecordPage() {
 
       if (data.success) {
         setBillingCycle(data.cycle || '');
+        if (data.maxCycle) setMaxCycle(data.maxCycle);
         const formatted: RoomRecord[] = (data.data || [])
           .filter((r: any) => r.needs_reading && r.can_record)
           .map((r: any) => {
@@ -319,6 +324,7 @@ export default function BillingRecordPage() {
 
   const readingBody = (confirmLarge: boolean) => ({
     room_id: currentRoom?.id,
+    billing_cycle: billingCycle || undefined,
     current_reading: inputReading.trim(),
     event: meterEvent,
     rollover_at: meterEvent === 'rollover' ? rolloverAt.trim() : undefined,
@@ -424,12 +430,28 @@ export default function BillingRecordPage() {
           </div>
         </div>
 
-        {/* Global Auto-Fill Button */}
-        <div className="flex items-center gap-3">
+        {/* Cycle Picker & Global Auto-Fill Button */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="flex items-center gap-2 bg-white border border-slate-300 rounded-md px-3 py-1.5 text-xs font-bold text-slate-700">
+            <span>รอบบิล:</span>
+            <input
+              type="month"
+              value={billingCycle}
+              max={maxCycle || undefined}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (next) {
+                  setBillingCycle(next);
+                  fetchRooms(next);
+                }
+              }}
+              className="bg-transparent font-mono text-slate-900 focus:outline-none cursor-pointer"
+            />
+          </label>
           <button
             onClick={handleAutoFillAllIot}
             disabled={syncingAllIot}
-            className="px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-black text-xs sm:text-sm rounded-xl shadow-xs transition-all hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm rounded-md transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50"
             title="ดึงเลขมิเตอร์สะสมล่าสุดจากโหนด ESP32 ทุกห้องและบันทึกอัตโนมัติ"
           >
             <span>⚡</span>

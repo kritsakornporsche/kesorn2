@@ -27,6 +27,33 @@ interface MonthlySummary {
   expense: number;
 }
 
+const CATEGORY_TH: Record<string, string> = {
+  rent: 'ค่าเช่าห้องและสาธารณูปโภค',
+  electricity: 'ค่าไฟฟ้า',
+  water: 'ค่าน้ำประปา',
+  cleaning: 'ค่าทำความสะอาด',
+  maintenance: 'ค่าซ่อมบำรุง',
+  internet: 'ค่าอินเทอร์เน็ต',
+  deposit: 'เงินประกันสัญญา',
+  'deposit offset': 'หักเงินประกันชำระหนี้',
+  deposit_offset: 'หักเงินประกันชำระหนี้',
+  'deposit refund': 'คืนเงินประกัน',
+  deposit_refund: 'คืนเงินประกัน',
+  depositrefund: 'คืนเงินประกัน',
+  deposit_forfeit: 'ยึดเงินประกัน',
+  deposit_reclass: 'ปรับปรุงเงินประกันแบบเดิม',
+  booking: 'ค่าจองห้องพัก',
+  damage: 'ค่าเสียหาย',
+  common: 'ค่าส่วนกลาง',
+  other: 'อื่นๆ',
+};
+
+function categoryLabel(cat: string | undefined | null): string {
+  const raw = String(cat || '').trim();
+  if (!raw) return '-';
+  return CATEGORY_TH[raw.toLowerCase()] || raw;
+}
+
 export default function OwnerAccounting() {
   const { data: session } = useSession();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -389,7 +416,7 @@ export default function OwnerAccounting() {
                 >
                   <option value="ALL">ทุกหมวดหมู่</option>
                   {availableCategories.map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
+                    <option key={cat} value={cat}>{categoryLabel(cat)}</option>
                   ))}
                 </select>
               </div>
@@ -531,7 +558,7 @@ export default function OwnerAccounting() {
                           )}
                         </td>
                         <td className="px-6 py-4 text-foreground/80 text-xs font-bold whitespace-nowrap">
-                          {t.category_label || t.category}
+                          {t.category_label || categoryLabel(t.category)}
                         </td>
                         <td className="px-6 py-4 text-foreground text-xs">
                           <span>{t.description || '-'}</span>

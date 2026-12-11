@@ -270,6 +270,147 @@ export default function OwnerReportsPage() {
             </>
           )}
 
+          {/* Monthly Room Ledger Table (Spreadsheet Format + Monthly Summary) */}
+          {report.ledger && (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+              <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60">
+                <div>
+                  <h2 className="text-sm sm:text-base font-black text-slate-900">
+                    📋 บัญชี{report.ledger.dormName} — เดือน{longMonth(report.month)}
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    มีผู้เช่า {report.ledger.summary.occupiedCount} ห้อง · ว่าง/อื่นๆ {report.ledger.summary.vacantCount} ห้อง ·
+                    ยอดเรียกเก็บ {formatBaht(report.ledger.summary.totalBilled)} · ชำระแล้ว{' '}
+                    <span className="text-emerald-700 font-bold">{formatBaht(report.ledger.summary.totalPaid)}</span> · ค้างชำระ{' '}
+                    <span className="text-rose-600 font-bold">{formatBaht(report.ledger.summary.totalOutstanding)}</span>
+                  </p>
+                </div>
+                <a
+                  href={`/api/owner/reports?month=${month}&format=csv`}
+                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition-colors"
+                >
+                  ⬇ ดาวน์โหลดตารางนี้ (CSV)
+                </a>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border-collapse min-w-[1050px]">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                      <th rowSpan={2} className="px-3 py-2 text-left font-black border-r border-slate-200 whitespace-nowrap">ห้อง</th>
+                      <th colSpan={5} className="px-3 py-1.5 text-center font-black border-r border-slate-200 bg-amber-50/70 text-amber-900">
+                        ค่าไฟ (หน่วยละ {report.ledger.electricityRate} บาท)
+                      </th>
+                      <th colSpan={2} className="px-3 py-1.5 text-center font-black border-r border-slate-200 bg-sky-50/70 text-sky-900">
+                        ค่าน้ำ (คนละ {report.ledger.waterRate} บาท)
+                      </th>
+                      <th rowSpan={2} className="px-3 py-2 text-right font-black border-r border-slate-200 whitespace-nowrap">ค่าห้องพัก</th>
+                      <th rowSpan={2} className="px-3 py-2 text-right font-black border-r border-slate-200 whitespace-nowrap">ค้างเดือนก่อน / ค่าปรับ</th>
+                      <th rowSpan={2} className="px-3 py-2 text-right font-black border-r border-slate-200 whitespace-nowrap">
+                        ค่าส่วนกลาง ({report.ledger.commonFeeRate} บ.)
+                      </th>
+                      <th rowSpan={2} className="px-3 py-2 text-right font-black border-r border-slate-200 whitespace-nowrap bg-slate-200/50">รวม</th>
+                      <th rowSpan={2} className="px-3 py-2 text-right font-black border-r border-slate-200 whitespace-nowrap text-emerald-800">จ่ายแล้ว</th>
+                      <th rowSpan={2} className="px-3 py-2 text-left font-black whitespace-nowrap">หมายเหตุ</th>
+                    </tr>
+                    <tr className="bg-slate-50 text-[11px] text-slate-600 border-b border-slate-200">
+                      <th className="px-2 py-1.5 text-right font-bold border-r border-slate-200 whitespace-nowrap">เลขครั้งก่อน</th>
+                      <th className="px-2 py-1.5 text-right font-bold border-r border-slate-200 whitespace-nowrap">เลขครั้งนี้</th>
+                      <th className="px-2 py-1.5 text-right font-bold border-r border-slate-200 whitespace-nowrap">หน่วยที่ใช้</th>
+                      <th className="px-2 py-1.5 text-right font-bold border-r border-slate-200 whitespace-nowrap">หน่วยละ</th>
+                      <th className="px-2 py-1.5 text-right font-bold border-r border-slate-200 whitespace-nowrap">เป็นเงิน</th>
+                      <th className="px-2 py-1.5 text-center font-bold border-r border-slate-200 whitespace-nowrap">จำนวน(คน)</th>
+                      <th className="px-2 py-1.5 text-right font-bold border-r border-slate-200 whitespace-nowrap">เป็นเงิน</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {report.ledger.rows.map((row) => {
+                      const isPaid = row.billStatus?.toLowerCase() === 'paid';
+                      const isOverdue = row.billStatus?.toLowerCase() === 'overdue' || row.billStatus?.toLowerCase() === 'unpaid' || row.billStatus?.toLowerCase() === 'partial';
+                      return (
+                        <tr key={row.roomNumber} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-3 py-2 font-black text-slate-900 border-r border-slate-100 whitespace-nowrap">{row.roomNumber}</td>
+                          <td className="px-2 py-2 text-right font-mono text-slate-500 border-r border-slate-100 tabular-nums">{row.prevReading ?? '-'}</td>
+                          <td className="px-2 py-2 text-right font-mono text-slate-700 border-r border-slate-100 tabular-nums">{row.currReading ?? '-'}</td>
+                          <td className="px-2 py-2 text-right font-mono font-bold text-slate-800 border-r border-slate-100 tabular-nums">{row.unitsUsed || '-'}</td>
+                          <td className="px-2 py-2 text-right font-mono text-slate-500 border-r border-slate-100 tabular-nums">{row.electricRate}</td>
+                          <td className="px-2 py-2 text-right font-mono font-bold text-amber-800 border-r border-slate-100 tabular-nums">
+                            {row.electricAmount > 0 ? formatBaht(row.electricAmount) : '-'}
+                          </td>
+                          <td className="px-2 py-2 text-center font-mono text-slate-700 border-r border-slate-100 tabular-nums">{row.occupants || '-'}</td>
+                          <td className="px-2 py-2 text-right font-mono font-bold text-sky-800 border-r border-slate-100 tabular-nums">
+                            {row.waterAmount > 0 ? formatBaht(row.waterAmount) : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-bold text-slate-800 border-r border-slate-100 tabular-nums">
+                            {row.roomAmount > 0 ? formatBaht(row.roomAmount) : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-rose-600 border-r border-slate-100 tabular-nums">
+                            {row.prevOverdue > 0 ? formatBaht(row.prevOverdue) : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-700 border-r border-slate-100 tabular-nums">
+                            {row.commonFee > 0 ? formatBaht(row.commonFee) : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-black text-slate-900 border-r border-slate-100 bg-slate-50/60 tabular-nums">
+                            {row.totalAmount > 0 ? formatBaht(row.totalAmount) : '-'}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono font-black text-emerald-700 border-r border-slate-100 tabular-nums">
+                            {row.paidAmount > 0 ? formatBaht(row.paidAmount) : '-'}
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                              isPaid ? 'bg-emerald-50 text-emerald-700' :
+                              isOverdue ? 'bg-rose-50 text-rose-700' :
+                              row.note === 'ว่าง' ? 'bg-slate-100 text-slate-500' : 'bg-blue-50 text-blue-700'
+                            }`}>
+                              {row.note}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-900 text-white font-black border-t-2 border-slate-300">
+                      <td className="px-3 py-3 border-r border-slate-700 whitespace-nowrap">รวมสรุปยอด ({report.ledger.rows.length} ห้อง)</td>
+                      <td className="px-2 py-3 border-r border-slate-700" colSpan={2}></td>
+                      <td className="px-2 py-3 text-right font-mono border-r border-slate-700 tabular-nums">
+                        {report.ledger.summary.totalUnitsUsed.toLocaleString('th-TH')}
+                      </td>
+                      <td className="px-2 py-3 border-r border-slate-700"></td>
+                      <td className="px-2 py-3 text-right font-mono border-r border-slate-700 text-amber-300 tabular-nums">
+                        {formatBaht(report.ledger.summary.totalElectricAmount)}
+                      </td>
+                      <td className="px-2 py-3 text-center font-mono border-r border-slate-700 tabular-nums">
+                        {report.ledger.summary.totalOccupants}
+                      </td>
+                      <td className="px-2 py-3 text-right font-mono border-r border-slate-700 text-sky-300 tabular-nums">
+                        {formatBaht(report.ledger.summary.totalWaterAmount)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono border-r border-slate-700 tabular-nums">
+                        {formatBaht(report.ledger.summary.totalRoomAmount)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono border-r border-slate-700 text-rose-300 tabular-nums">
+                        {formatBaht(report.ledger.summary.totalPrevOverdue)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono border-r border-slate-700 tabular-nums">
+                        {formatBaht(report.ledger.summary.totalCommonFee)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono border-r border-slate-700 text-white tabular-nums">
+                        {formatBaht(report.ledger.summary.totalBilled)}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono border-r border-slate-700 text-emerald-300 tabular-nums">
+                        {formatBaht(report.ledger.summary.totalPaid)}
+                      </td>
+                      <td className="px-3 py-3 text-rose-300 whitespace-nowrap">
+                        ค้าง {formatBaht(report.ledger.summary.totalOutstanding)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+
           <p className="text-xs font-bold text-amber-400">ⓘ {TODAY_NOTE}</p>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card title="อัตราการเข้าพัก">

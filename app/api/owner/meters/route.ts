@@ -35,6 +35,7 @@ export async function GET(req: Request) {
 
 const inputOf = (b: any): ReadingInput => ({
   current: b.current_reading,
+  cycle: b.billing_cycle,
   event: b.event,
   rolloverAt: b.rollover_at,
   oldMeterFinal: b.old_meter_final,

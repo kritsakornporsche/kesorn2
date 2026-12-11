@@ -113,7 +113,7 @@ export default function ProfilePage() {
           กลับไปหน้าที่แล้ว
         </button>
 
-        <div className="bg-white rounded-[40px] shadow-xl shadow-[#3E342B]/5 border border-border overflow-hidden">
+        <div className="bg-white rounded-lg shadow-xl shadow-[#3E342B]/5 border border-border overflow-hidden">
           {/* Header Section */}
           <div className="h-32 bg-background relative">
             <div className="absolute -bottom-12 left-10">

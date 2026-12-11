@@ -78,7 +78,7 @@ export default async function TenantAnnouncements() {
             {announcements.map((ann: any) => (
               <div 
                 key={ann.id} 
-                className={`group relative overflow-hidden bg-white rounded-[2.5rem] border shadow-xs transition-all duration-300 ${
+                className={`group relative overflow-hidden bg-white rounded-lg border shadow-xs transition-all duration-300 ${
                   ann.is_important && !ann.is_read 
                     ? 'border-rose-200 hover:border-rose-300 shadow-rose-100/50' 
                     : 'border-slate-200 hover:border-slate-300'

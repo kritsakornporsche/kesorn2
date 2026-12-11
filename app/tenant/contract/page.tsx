@@ -279,21 +279,29 @@ export default function TenantContractPage() {
               </a>
 
               {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-border">
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-200">
                 <a
                   href={`/contract-print/${activeContract.id}?print=1`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl shadow-xl active:scale-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-md transition-colors cursor-pointer flex items-center justify-center gap-2 text-sm"
                 >
                   <span>📥</span>
                   <span>ดาวน์โหลดสัญญา (PDF)</span>
                 </a>
 
+                <a
+                  href={`/api/contracts/${activeContract.id}/word`}
+                  className="flex-1 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold rounded-md transition-colors cursor-pointer flex items-center justify-center gap-2 text-sm"
+                >
+                  <span>📄</span>
+                  <span>ดาวน์โหลดสัญญา (Word)</span>
+                </a>
+
                 <button
                   onClick={() => setIsRenewModalOpen(true)}
                   disabled={activeContract.renewal_requested === 1}
-                  className="flex-1 py-4 bg-amber-500 text-white font-black rounded-2xl shadow-xl hover:brightness-110 active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 cursor-pointer flex items-center justify-center gap-2"
+                  className="flex-1 py-3 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-md transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2 text-sm"
                 >
                   <span>🔄 {activeContract.renewal_requested === 1 ? 'ส่งคำขอต่อสัญญาแล้ว' : 'แจ้งความประสงค์ขอต่อสัญญาเช่า'}</span>
                 </button>
@@ -313,12 +321,12 @@ export default function TenantContractPage() {
                   <div key={hc.id} className="bg-card p-6 rounded-3xl border border-border space-y-4">
                     <div className="flex justify-between items-start">
                       <div>
-                        <p className="font-black text-white text-base">สัญญา #{hc.id}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="font-black text-slate-900 text-base">สัญญา #{hc.id}</p>
+                        <p className="text-xs text-slate-500">
                           {new Date(hc.start_date).toLocaleDateString('th-TH')} - {new Date(hc.end_date).toLocaleDateString('th-TH')}
                         </p>
                       </div>
-                      <span className="px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                      <span className="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-md bg-purple-50 text-purple-700 border border-purple-200">
                         {hc.status === 'Renewed' ? 'ต่ออายุแล้ว' : hc.status}
                       </span>
                     </div>
@@ -326,7 +334,7 @@ export default function TenantContractPage() {
                     {hc.contract_file_url && (
                       <button
                         onClick={() => setPreviewingFileUrl(hc.contract_file_url || null)}
-                        className="w-full py-2.5 bg-white/5 hover:bg-white/10 border border-border rounded-xl text-xs font-bold text-white transition-all cursor-pointer"
+                        className="w-full py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-md text-xs font-bold text-slate-800 transition-colors cursor-pointer"
                       >
                         📄 ดูไฟล์สัญญาย้อนหลัง
                       </button>
@@ -342,7 +350,7 @@ export default function TenantContractPage() {
       {/* Renewal Modal */}
       {isRenewModalOpen && activeContract && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-6">
-          <div className="bg-card rounded-[32px] w-full max-w-lg border border-border shadow-2xl overflow-hidden">
+          <div className="bg-card rounded-lg w-full max-w-lg border border-border shadow-2xl overflow-hidden">
             <div className="bg-secondary/60 border-b border-border p-6 flex items-center justify-between">
               <h3 className="text-xl font-black text-foreground">🔄 แจ้งขอต่อสัญญาเช่า</h3>
               <button
@@ -354,19 +362,19 @@ export default function TenantContractPage() {
             </div>
 
             <form onSubmit={handleRequestRenewal} className="p-6 space-y-6">
-              <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-2xl text-amber-300 text-xs font-medium space-y-1">
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-md text-amber-800 text-xs font-medium space-y-1">
                 <p className="font-bold">สัญญาปัจจุบัน: ห้อง {activeContract.room_number}</p>
                 <p>สิ้นสุดสัญญา: {new Date(activeContract.end_date).toLocaleDateString('th-TH')}</p>
               </div>
 
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-widest">หมายเหตุ / ความประสงค์ขอต่อสัญญา</label>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest">หมายเหตุ / ความประสงค์ขอต่อสัญญา</label>
                 <textarea
                   rows={3}
                   placeholder="เช่น ประสงค์ขอต่อสัญญาเช่าเพิ่มอีก 1 ปีครับ..."
                   value={renewalNote}
                   onChange={(e) => setRenewalNote(e.target.value)}
-                  className="w-full px-5 py-4 bg-white/5 border border-white/20 rounded-2xl text-white text-sm outline-none focus:border-primary transition-all custom-scrollbar"
+                  className="w-full px-4 py-3 bg-white border border-slate-300 rounded-md text-slate-900 placeholder:text-slate-400 text-sm outline-none focus:border-primary transition-colors custom-scrollbar"
                 />
               </div>
 
@@ -394,7 +402,7 @@ export default function TenantContractPage() {
       {/* File Preview Modal */}
       {previewingFileUrl && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-6">
-          <div className="bg-card rounded-[36px] w-full max-w-4xl max-h-[90vh] border border-border shadow-2xl flex flex-col overflow-hidden">
+          <div className="bg-card rounded-lg w-full max-w-4xl max-h-[90vh] border border-border shadow-2xl flex flex-col overflow-hidden">
             <div className="bg-secondary/60 border-b border-border p-6 flex items-center justify-between shrink-0">
               <h3 className="text-lg font-black text-white">เอกสารสัญญาเช่า</h3>
               <div className="flex items-center gap-3">

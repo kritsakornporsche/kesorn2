@@ -34,9 +34,9 @@ const MOVE_OUT_BILL_TYPES = ['move_out', 'move_out_damage'];
 export type MoveOutState = 'Notified' | 'Returned' | 'Settled' | 'Closed' | 'Cancelled';
 export type DepositSource = 'system' | 'outside' | 'legacy_income' | 'legacy_outside';
 
-export type MoveOutRefusal = 'not_found' | 'forbidden' | 'no_contract' | 'already_requested' | 'legacy_request' | 'bad_date'
+export type MoveOutRefusal = 'not_found' | 'forbidden' | 'no_contract' | 'already_requested' | 'legacy_request' | 'bad_date' | 'bad_input'
   | 'invalid_state' | 'meter_required' | 'meter_lower' | 'prev_meter_required' | 'bad_damage' | 'deposit_unconfirmed'
-  | 'bad_deposit' | 'drafts' | 'offset_failed' | 'bad_file' | 'liability_not_zero' | 'note_required' | 'move_in_unpaid';
+  | 'bad_deposit' | 'drafts' | 'pending_correction' | 'open_jobs' | 'offset_failed' | 'bad_file' | 'liability_not_zero' | 'note_required' | 'move_in_unpaid';
 
 export type MoveOutResult<T> = ({ ok: true } & T) | { ok: false; reason: MoveOutRefusal; message: string };
 
@@ -47,6 +47,7 @@ const MESSAGES: Record<MoveOutRefusal, string> = {
   already_requested: 'มีคำขอย้ายออกที่กำลังดำเนินการอยู่แล้ว',
   legacy_request: 'สัญญานี้มีคำขอย้ายออกแบบเดิม — ให้เจ้าของหอจัดการด้วยมือ',
   bad_date: 'วันที่ไม่ถูกต้อง',
+  bad_input: 'ข้อมูลไม่ถูกต้อง',
   invalid_state: 'คำขอนี้อยู่ในขั้นที่ทำรายการนี้ไม่ได้',
   meter_required: 'กรุณากรอกเลขมิเตอร์ไฟฟ้าวันคืนห้อง',
   meter_lower: 'เลขมิเตอร์วันคืนห้องต้องไม่น้อยกว่าเลขมิเตอร์ล่าสุด',
@@ -55,6 +56,8 @@ const MESSAGES: Record<MoveOutRefusal, string> = {
   deposit_unconfirmed: 'สัญญาแบบเดิม — เจ้าของหอต้องยืนยันยอดเงินประกันที่รับไว้ก่อน',
   bad_deposit: 'ยอดเงินประกันไม่ถูกต้อง',
   drafts: 'ผู้เช่ายังมีบิลร่างที่ยังไม่ส่ง — ส่งหรือยกเลิกบิลร่างก่อน',
+  pending_correction: 'ผู้เช่ายังมีบิลที่รอแก้ไข (PendingCorrection) — กรุณาอนุมัติ/ปฏิเสธหรือแก้ไขบิลก่อนสรุปเงินประกัน',
+  open_jobs: 'มีงานซ่อมหรือทำความสะอาดที่ทำเสร็จแล้วแต่ยังไม่ได้ตัดสินค่าใช้จ่าย — กรุณาตัดสินค่าใช้จ่ายก่อนสรุปเงินประกัน',
   offset_failed: 'หักบิลจากเงินประกันไม่สำเร็จ',
   bad_file: 'ไฟล์สลิปไม่ถูกต้อง',
   liability_not_zero: 'ยอดเงินประกันของสัญญานี้ยังไม่เป็น 0 — ปิดเรื่องไม่ได้',
@@ -354,6 +357,21 @@ export function requestMoveOut(user: Actor, input: MoveOutNoticeInput, now: Date
     const endDate = ymdOf(c.end_date) as string;
     const check = clause13({ startDate, endDate, returnDate, noticeDate: today, noArrears: true });
     const promptpayTarget = (text(input.promptpayTarget, 30) || '').replace(/[\s-]/g, '') || null;
+    const promptpayName = text(input.promptpayName, 200);
+    const bankName = text(input.bankName, 100);
+
+    if (!bankName) refuse('bad_input', 'กรุณาระบุธนาคารหรือพร้อมเพย์สำหรับรับเงินคืน');
+    if (!promptpayTarget) refuse('bad_input', 'กรุณาระบุเบอร์พร้อมเพย์หรือเลขบัญชีรับเงินคืน');
+    if (bankName === 'พร้อมเพย์') {
+      if (!/^0\d{9}$/.test(promptpayTarget) && !/^\d{13}$/.test(promptpayTarget)) {
+        refuse('bad_input', 'เบอร์พร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก (ขึ้นต้นด้วย 0) หรือเลขบัตรประชาชน 13 หลัก');
+      }
+    } else if (!/^\d{10,15}$/.test(promptpayTarget)) {
+      refuse('bad_input', 'เลขที่บัญชีธนาคารต้องเป็นตัวเลข 10–15 หลัก');
+    }
+    if (!promptpayName || promptpayName.length < 2) {
+      refuse('bad_input', 'กรุณาระบุชื่อบัญชีรับเงินคืน (อย่างน้อย 2 ตัวอักษร)');
+    }
 
     const requestId = Number((await client.query(
       `INSERT INTO move_out_requests (tenant_id, room_id, move_out_date, desired_date, reason, status, promptpay_target, promptpay_name,
@@ -425,7 +443,7 @@ export function recordReturn(settlementId: number, input: ReturnInput, by: Actor
     const s = await lockSettlement(client, settlementId);
     if (s.state !== 'Notified') refuse('invalid_state');
     const c = await lockContractRow(client, s.contract_id);
-    if (!c || c.status !== 'Active') refuse('invalid_state', 'สัญญานี้ไม่ได้อยู่ในสถานะใช้งาน');
+    if (!c || !['Active', 'MoveOutPending'].includes(String(c.status))) refuse('invalid_state', 'สัญญานี้ไม่ได้อยู่ในสถานะใช้งาน');
 
     const today = bangkokDate(now);
     const startDate = ymdOf(s.start_date) as string;
@@ -444,7 +462,7 @@ export function recordReturn(settlementId: number, input: ReturnInput, by: Actor
     const finalMeter = meterValue(input.finalMeter);
     if (finalMeter === null) refuse('meter_required');
     const latest = (await client.query(
-      "SELECT current_reading FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric') AND current_reading IS NOT NULL ORDER BY id DESC LIMIT 1 FOR UPDATE",
+      "SELECT current_reading FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric', 'electric') AND current_reading IS NOT NULL ORDER BY id DESC LIMIT 1 FOR UPDATE",
       [s.room_id]
     )).rows[0];
     let prevMeter = latest ? round2(Number(latest.current_reading)) : meterValue(s.start_meter_reading);
@@ -651,7 +669,7 @@ function lateFeeDate(s: { return_date?: unknown }, now: Date): Date {
 async function outstandingBills(client: Client, tenantId: number, feeAsOf: Date, lock: boolean) {
   const bills = (await client.query(
     `SELECT id, title, amount, status, bill_type, due_date, late_fee_rate, billing_cycle FROM bills
-     WHERE tenant_id = ? AND LOWER(status) IN ('unpaid', 'overdue', 'pending', 'partial')
+     WHERE tenant_id = ? AND LOWER(status) IN ('unpaid', 'overdue', 'pending', 'partial', 'pendingcorrection')
      ORDER BY CASE WHEN bill_type IN (${MOVE_OUT_BILL_TYPES.map(() => '?').join(', ')}) THEN 1 ELSE 0 END, due_date, id${lock ? ' FOR UPDATE' : ''}`,
     [tenantId, ...MOVE_OUT_BILL_TYPES]
   )).rows as any[];
@@ -688,6 +706,17 @@ export function settleMoveOut(settlementId: number, by: Actor, now: Date) {
     if (s.state !== 'Returned') refuse('invalid_state');
     const drafts = (await client.query("SELECT id FROM bills WHERE tenant_id = ? AND LOWER(status) = 'draft' LIMIT 1", [s.tenant_id])).rows[0];
     if (drafts) refuse('drafts');
+    const pendingCorr = (await client.query("SELECT id FROM bills WHERE tenant_id = ? AND LOWER(status) = 'pendingcorrection' LIMIT 1", [s.tenant_id])).rows[0];
+    if (pendingCorr) refuse('pending_correction', `${MESSAGES.pending_correction} (บิล #${pendingCorr.id})`);
+    try {
+      const openJob = (await client.query(
+        "SELECT id FROM maintenance_requests WHERE move_out_settlement_id = ? AND state = 'Done' AND charge_decided_at IS NULL LIMIT 1",
+        [s.id]
+      )).rows[0];
+      if (openJob) refuse('open_jobs', `${MESSAGES.open_jobs} (งาน #${openJob.id})`);
+    } catch (e) {
+      if (e instanceof MoveOutRefused) throw e;
+    }
     // The move-in bill holds part of the deposit: settling while it is unpaid would leave the deposit wrong
     const chainBills = (await contractChain(client, s.contract_id)).map((c) => c.move_in_bill_id).filter(Boolean).map(Number);
     if (chainBills.length > 0) {
@@ -1026,16 +1055,17 @@ export async function listMoveOuts(viewer: Actor, now: Date) {
     LEFT JOIN tenants t ON t.id = mor.tenant_id
     ORDER BY mor.id DESC
   `;
-  const out = [];
-  for (const row of rows as any[]) {
-    const legacy = !row.settlement_id;
-    out.push({
-      ...row,
-      legacy,
-      legacy_open: legacy && ['Pending', 'Approved'].includes(row.request_status),
-      settlement: legacy ? null : await getSettlement(Number(row.settlement_id), viewer, now),
-    });
-  }
+  const out = await Promise.all(
+    (rows as any[]).map(async (row) => {
+      const legacy = !row.settlement_id;
+      return {
+        ...row,
+        legacy,
+        legacy_open: legacy && ['Pending', 'Approved'].includes(row.request_status),
+        settlement: legacy ? null : await getSettlement(Number(row.settlement_id), viewer, now),
+      };
+    })
+  );
   return out;
 }
 
@@ -1043,6 +1073,13 @@ export async function listMoveOuts(viewer: Actor, now: Date) {
 export function refusalStatus(reason: MoveOutRefusal): number {
   if (reason === 'not_found') return 404;
   if (reason === 'forbidden') return 403;
-  if (reason === 'already_requested' || reason === 'legacy_request' || reason === 'invalid_state' || reason === 'liability_not_zero') return 409;
+  if (
+    reason === 'already_requested' ||
+    reason === 'legacy_request' ||
+    reason === 'invalid_state' ||
+    reason === 'liability_not_zero' ||
+    reason === 'pending_correction' ||
+    reason === 'open_jobs'
+  ) return 409;
   return 400;
 }

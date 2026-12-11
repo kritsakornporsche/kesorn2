@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import { formatBaht } from '@/lib/format';
 import { getRecentFeatures, recordRecentFeature, type OwnerFeature } from '@/lib/recent-features';
+import OverdueNotifyModal from '@/components/OverdueNotifyModal';
 
 interface DashboardStats {
   totalRooms: number;
@@ -56,6 +57,7 @@ export default function OwnerDashboardPage() {
   });
 
   const [loading, setLoading] = useState(true);
+  const [showOverdueModal, setShowOverdueModal] = useState(false);
   // Standard booking fee from the server (lib/billing bookingFeeFor via /api/rates)
   const [bookingFee, setBookingFee] = useState<number | null>(null);
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function OwnerDashboardPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={fetchStats}
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 shadow-xs transition-all flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-md bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200 transition-colors flex items-center gap-1.5"
             >
               <span>🔄</span>
               <span>รีเฟรชข้อมูล</span>
@@ -129,19 +131,28 @@ export default function OwnerDashboardPage() {
 
         {/* Bills unpaid more than 15 days after the due date */}
         {(stats.overdueBills?.length ?? 0) > 0 && (
-          <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl space-y-2.5 shadow-xs">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-black text-rose-700">🚨 บิลค้างชำระเกิน 15 วัน ({stats.overdueBills!.length})</p>
-              <Link href="/owner/billing" className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-lg shrink-0 shadow-xs">
-                ไปหน้าบิล ➔
-              </Link>
+          <div className="bg-rose-50/70 border border-rose-200 border-l-4 border-l-rose-500 rounded-md overflow-hidden">
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-rose-200/80 flex-wrap">
+              <p className="text-sm font-bold text-rose-700">🚨 บิลค้างชำระเกิน 15 วัน ({stats.overdueBills!.length})</p>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowOverdueModal(true)}
+                  className="px-3 py-1 bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-bold rounded-md cursor-pointer"
+                >
+                  📢 ส่งประกาศ & แจ้งเตือน
+                </button>
+                <Link href="/owner/billing" className="px-3 py-1 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-md">
+                  ไปหน้าบิล ➔
+                </Link>
+              </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="divide-y divide-rose-200/70 bg-white">
               {stats.overdueBills!.map((b) => (
-                <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white rounded-xl px-3 py-2 border border-slate-200 shadow-xs">
+                <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 text-xs px-4 py-2">
                   <span className="text-slate-900 font-bold">ห้อง {b.room_number || '-'} · {b.tenant_name}</span>
                   <span className="text-slate-500 truncate">{b.title}</span>
-                  <span className="text-rose-700 font-black">ค้าง {b.days_overdue} วัน · ฿{formatBaht(b.outstanding)}</span>
+                  <span className="text-rose-700 font-bold">ค้าง {b.days_overdue} วัน · ฿{formatBaht(b.outstanding)}</span>
                 </div>
               ))}
             </div>
@@ -190,80 +201,82 @@ export default function OwnerDashboardPage() {
       {/* 2. Desktop 3-Column Layout (100vh One-Screen Fit) */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 min-h-0">
         {/* คอลัมน์ซ้าย (25% - Col 3): สรุปสถานะหลัก KPI */}
-        <div className="lg:col-span-3 flex flex-col gap-4 overflow-y-auto pr-1">
-          {/* 🟢 ส่วนที่ 2: สรุปสถานะห้องพัก */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">สถานะห้องพัก</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-black">
-                {stats.occupancyRate}% เต็ม
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-500">ห้องพักทั้งหมด:</span>
-                <span className="font-bold text-slate-900 font-mono">{stats.totalRooms} ห้อง</span>
-              </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-emerald-700 font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span> พักอยู่แล้ว:
+        <div className="lg:col-span-3 overflow-y-auto pr-1">
+          <div className="bg-white border border-slate-200 rounded-md divide-y divide-slate-200">
+            {/* ส่วนที่ 1: สรุปสถานะห้องพัก */}
+            <div className="p-4 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">สถานะห้องพัก</span>
+                <span className="px-2 py-0.5 rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                  {stats.occupancyRate}% เต็ม
                 </span>
-                <span className="font-bold text-emerald-700 font-mono">{stats.occupiedRooms} ห้อง</span>
               </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-amber-800 font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-500"></span> ติดจอง/ทำสัญญา:
+
+              <div className="space-y-2">
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-500">ห้องพักทั้งหมด:</span>
+                  <span className="font-bold text-slate-900 font-mono">{stats.totalRooms} ห้อง</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-emerald-700 font-bold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span> พักอยู่แล้ว:
+                  </span>
+                  <span className="font-bold text-emerald-700 font-mono">{stats.occupiedRooms} ห้อง</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-amber-800 font-bold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-amber-500"></span> ติดจอง/ทำสัญญา:
+                  </span>
+                  <span className="font-bold text-amber-800 font-mono">{stats.bookedRooms} ห้อง</span>
+                </div>
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-blue-700 font-bold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-blue-500"></span> ห้องว่างพร้อมอยู่:
+                  </span>
+                  <span className="font-bold text-blue-700 font-mono">{stats.availableRooms} ห้อง</span>
+                </div>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="w-full h-1.5 rounded-sm bg-slate-100 overflow-hidden flex">
+                <div style={{ width: `${(stats.occupiedRooms / stats.totalRooms) * 100}%` }} className="bg-emerald-500 h-full" />
+                <div style={{ width: `${(stats.bookedRooms / stats.totalRooms) * 100}%` }} className="bg-amber-500 h-full" />
+              </div>
+            </div>
+
+            {/* ส่วนที่ 2: สรุปการเงินรอบเดือน */}
+            <div className="p-4 space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">การเก็บเงินรอบเดือน</span>
+                <span className="px-2 py-0.5 rounded-sm bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold">
+                  {stats.collectionRate}%
                 </span>
-                <span className="font-bold text-amber-800 font-mono">{stats.bookedRooms} ห้อง</span>
               </div>
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-blue-700 font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-blue-500"></span> ห้องว่างพร้อมอยู่:
-                </span>
-                <span className="font-bold text-blue-700 font-mono">{stats.availableRooms} ห้อง</span>
-              </div>
-            </div>
 
-            {/* Progress Bar */}
-            <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
-              <div style={{ width: `${(stats.occupiedRooms / stats.totalRooms) * 100}%` }} className="bg-emerald-500 h-full" />
-              <div style={{ width: `${(stats.bookedRooms / stats.totalRooms) * 100}%` }} className="bg-amber-500 h-full" />
-            </div>
-          </div>
-
-          {/* สรุปการเงินรอบเดือน */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-4">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-500">การเก็บเงินรอบเดือน</span>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[10px] font-black">
-                {stats.collectionRate}%
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {stats.paidBillsAmount !== null && (
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-500">ชำระแล้ว:</span>
-                <span className="font-bold text-emerald-700 font-mono">฿{stats.paidBillsAmount.toLocaleString()}</span>
-              </div>
-              )}
-              <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-500">ค้างชำระ <span className="text-[10px]">(รวมค่าปรับถึงวันนี้)</span>:</span>
-                <span className="font-bold text-rose-700 font-mono">฿{stats.unpaidBillsAmount.toLocaleString()} ({stats.unpaidBillsCount} ห้อง)</span>
+              <div className="space-y-2">
+                {stats.paidBillsAmount !== null && (
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-500">ชำระแล้ว:</span>
+                  <span className="font-bold text-emerald-700 font-mono">฿{stats.paidBillsAmount.toLocaleString()}</span>
+                </div>
+                )}
+                <div className="flex justify-between items-center text-xs">
+                  <span className="text-slate-500">ค้างชำระ <span className="text-[10px]">(รวมค่าปรับถึงวันนี้)</span>:</span>
+                  <span className="font-bold text-rose-700 font-mono">฿{stats.unpaidBillsAmount.toLocaleString()} ({stats.unpaidBillsCount} ห้อง)</span>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
         {/* คอลัมน์ขวา (75% - Col 9): Workstream & Action Workspace */}
-        <div className="lg:col-span-9 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col min-h-[350px]">
-          {/* Tab Capsules */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200 shrink-0 mb-4 overflow-x-auto">
+        <div className="lg:col-span-9 bg-white border border-slate-200 rounded-md flex flex-col min-h-[350px]">
+          {/* Underline Tabs */}
+          <div className="flex items-center border-b border-slate-200 px-4 shrink-0 overflow-x-auto">
             <button
               onClick={() => setActiveTab('bookings')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                activeTab === 'bookings' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap -mb-px ${
+                activeTab === 'bookings' ? 'border-amber-500 text-amber-700' : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
               <span>🔔</span>
@@ -272,8 +285,8 @@ export default function OwnerDashboardPage() {
 
             <button
               onClick={() => setActiveTab('slips')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                activeTab === 'slips' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap -mb-px ${
+                activeTab === 'slips' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
               <span>💸</span>
@@ -282,8 +295,8 @@ export default function OwnerDashboardPage() {
 
             <button
               onClick={() => setActiveTab('maintenance')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                activeTab === 'maintenance' ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+              className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 whitespace-nowrap -mb-px ${
+                activeTab === 'maintenance' ? 'border-rose-600 text-rose-700' : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
               <span>🔧</span>
@@ -292,25 +305,25 @@ export default function OwnerDashboardPage() {
           </div>
 
           {/* Action List with Internal Scroll */}
-          <div className="flex-1 overflow-y-auto space-y-3 pr-1 scrollbar-thin scrollbar-thumb-slate-200">
+          <div className="flex-1 overflow-y-auto p-4 scrollbar-thin scrollbar-thumb-slate-200">
             {activeTab === 'bookings' && (
-              <div className="space-y-2.5">
+              <div>
                 {stats.pendingBookings === 0 ? (
-                  <div className="p-8 text-center text-slate-500 text-xs font-bold bg-slate-50 rounded-xl border border-slate-200">
+                  <div className="py-10 text-center text-slate-500 text-xs font-medium">
                     ✨ ไม่มีรายการจองที่รอทำสัญญาในขณะนี้
                   </div>
                 ) : (
-                  <div className="p-4 bg-slate-50 rounded-xl border border-amber-200 flex items-center justify-between gap-3 shadow-xs">
+                  <div className="py-3 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center text-lg">🚪</span>
+                      <span className="w-9 h-9 rounded-md bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center text-base">🚪</span>
                       <div>
-                        <p className="text-xs font-black text-slate-900">มีรายการจองใหม่รอทำสัญญา ({stats.pendingBookings} รายการ)</p>
-                        <p className="text-[10px] text-slate-500">ตรวจสอบสลิปค่าจอง{bookingFee !== null ? ` ${formatBaht(bookingFee)} บาท` : ''} และอัปโหลดสัญญา</p>
+                        <p className="text-xs font-bold text-slate-900">มีรายการจองใหม่รอทำสัญญา ({stats.pendingBookings} รายการ)</p>
+                        <p className="text-[11px] text-slate-500">ตรวจสอบสลิปค่าจอง{bookingFee !== null ? ` ${formatBaht(bookingFee)} บาท` : ''} และอัปโหลดสัญญา</p>
                       </div>
                     </div>
                     <Link
                       href="/owner/bookings"
-                      className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-black rounded-lg shadow-xs transition-all shrink-0"
+                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-md transition-colors shrink-0"
                     >
                       จัดการ ➔
                     </Link>
@@ -320,23 +333,23 @@ export default function OwnerDashboardPage() {
             )}
 
             {activeTab === 'slips' && (
-              <div className="space-y-2.5">
+              <div>
                 {stats.pendingSlips === 0 ? (
-                  <div className="p-8 text-center text-slate-500 text-xs font-bold bg-slate-50 rounded-xl border border-slate-200">
+                  <div className="py-10 text-center text-slate-500 text-xs font-medium">
                     ✨ ตรวจสอบสลิปค่าเช่าครบถ้วนแล้ว ไม่มีสลิปตกค้าง
                   </div>
                 ) : (
-                  <div className="p-4 bg-slate-50 rounded-xl border border-blue-200 flex items-center justify-between gap-3 shadow-xs">
+                  <div className="py-3 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center text-lg">🧾</span>
+                      <span className="w-9 h-9 rounded-md bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center text-base">🧾</span>
                       <div>
-                        <p className="text-xs font-black text-slate-900">มีสลิปค่าเช่ารอตรวจสอบ ({stats.pendingSlips} ใบ)</p>
-                        <p className="text-[10px] text-slate-500">ตรวจสอบและอนุมัติผ่านระบบ SlipOK</p>
+                        <p className="text-xs font-bold text-slate-900">มีสลิปค่าเช่ารอตรวจสอบ ({stats.pendingSlips} ใบ)</p>
+                        <p className="text-[11px] text-slate-500">ตรวจสอบและอนุมัติผ่านระบบ SlipOK</p>
                       </div>
                     </div>
                     <Link
                       href="/owner/billing"
-                      className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-black rounded-lg shadow-xs transition-all shrink-0"
+                      className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-md transition-colors shrink-0"
                     >
                       ตรวจสลิป ➔
                     </Link>
@@ -346,23 +359,23 @@ export default function OwnerDashboardPage() {
             )}
 
             {activeTab === 'maintenance' && (
-              <div className="space-y-2.5">
+              <div>
                 {stats.pendingMaintenance === 0 ? (
-                  <div className="p-8 text-center text-slate-500 text-xs font-bold bg-slate-50 rounded-xl border border-slate-200">
+                  <div className="py-10 text-center text-slate-500 text-xs font-medium">
                     ✨ ไม่มีรายการแจ้งซ่อมที่ค้างอยู่
                   </div>
                 ) : (
-                  <div className="p-4 bg-slate-50 rounded-xl border border-rose-200 flex items-center justify-between gap-3 shadow-xs">
+                  <div className="py-3 border-b border-slate-100 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <span className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center text-lg">🛠️</span>
+                      <span className="w-9 h-9 rounded-md bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center text-base">🛠️</span>
                       <div>
-                        <p className="text-xs font-black text-slate-900">งานแจ้งซ่อม/แม่บ้าน ({stats.pendingMaintenance} รายการ)</p>
-                        <p className="text-[10px] text-slate-500">มอบหมายช่างหรือติดตามการปิดงาน</p>
+                        <p className="text-xs font-bold text-slate-900">งานแจ้งซ่อม/แม่บ้าน ({stats.pendingMaintenance} รายการ)</p>
+                        <p className="text-[11px] text-slate-500">มอบหมายช่างหรือติดตามการปิดงาน</p>
                       </div>
                     </div>
                     <Link
                       href="/owner/maintenance"
-                      className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-black rounded-lg shadow-xs transition-all shrink-0"
+                      className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-md transition-colors shrink-0"
                     >
                       ดูงานซ่อม ➔
                     </Link>
@@ -373,6 +386,11 @@ export default function OwnerDashboardPage() {
           </div>
         </div>
       </div>
+      <OverdueNotifyModal
+        open={showOverdueModal}
+        onClose={() => setShowOverdueModal(false)}
+        bills={stats.overdueBills || []}
+      />
     </div>
   );
 }

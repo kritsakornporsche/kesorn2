@@ -24,10 +24,12 @@ export async function POST(req: Request) {
     if (method !== 'cash' && method !== 'transfer') {
       return NextResponse.json({ success: false, message: 'เลือกวิธีรับเงิน: เงินสด หรือ โอน' }, { status: 400 });
     }
-    // The form sends Thai local time without an offset
+    // The form sends Thai local time without an offset (YYYY-MM-DDTHH:mm), or an ISO timestamp
     const paidAtDate = typeof paidAt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(paidAt)
       ? new Date(`${paidAt}:00+07:00`)
-      : new Date(NaN);
+      : typeof paidAt === 'string' && paidAt
+        ? new Date(paidAt)
+        : new Date();
     if (Number.isNaN(paidAtDate.getTime())) {
       return NextResponse.json({ success: false, message: 'วันเวลาที่รับเงินไม่ถูกต้อง' }, { status: 400 });
     }

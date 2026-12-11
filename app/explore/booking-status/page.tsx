@@ -544,7 +544,7 @@ export default function BookingStatusPage() {
             {history.map((booking) => {
               const cfg = statusConfig[booking.status] || { label: booking.status, color: 'text-muted-foreground', bg: 'bg-muted', icon: '•' };
               return (
-                <div key={booking.contract_id} className="bg-card border border-border rounded-[2rem] p-6 shadow-sm space-y-3 opacity-80">
+                <div key={booking.contract_id} className="bg-card border border-border rounded-lg p-6 shadow-sm space-y-3 opacity-80">
                   <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-black border ${cfg.bg} ${cfg.color}`}>
                     <span>{cfg.icon}</span><span>{cfg.label}</span>
                   </div>

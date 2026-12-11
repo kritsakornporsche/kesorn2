@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useRates } from '@/lib/use-rates';
 import { useConfirm } from '@/components/ConfirmModalProvider';
 import TestRoomBadge from '@/components/TestRoomBadge';
+import OverdueNotifyModal from '@/components/OverdueNotifyModal';
 import { NUMBER_INPUT_PROPS } from '@/lib/number-input';
 
 interface BillPayment {
@@ -94,6 +95,7 @@ export default function OwnerMonthlyBillingPage() {
   const [receiving, setReceiving] = useState(false);
   const [disputeReading, setDisputeReading] = useState('');
   const [disputeReason, setDisputeReason] = useState('');
+  const [showOverdueModal, setShowOverdueModal] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'error') => {
@@ -159,6 +161,7 @@ export default function OwnerMonthlyBillingPage() {
           }
         });
 
+        ready.sort((a, b) => String(a.room_number || '').localeCompare(String(b.room_number || ''), undefined, { numeric: true }));
         setReadyRooms(ready);
       }
     } catch (e) {
@@ -209,24 +212,21 @@ export default function OwnerMonthlyBillingPage() {
     if (readyRooms.length === 0) return;
     setBatchIssuing(true);
     try {
-      let count = 0;
-      for (const room of readyRooms) {
-        const res = await fetch('/api/owner/billing', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            room_number: room.room_number,
-            title: `ค่าเช่าห้องและสาธารณูปโภค (${room.billing_cycle})`,
-            billing_cycle: room.billing_cycle,
-            bill_type: 'monthly',
-          }),
-        });
-        const d = await res.json();
-        if (d.success) count++;
+      const targetCycle = readyRooms[0]?.billing_cycle || undefined;
+      const res = await fetch('/api/owner/billing/issue-month', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cycle: targetCycle }),
+      });
+      const d = await res.json();
+      if (d.success) {
+        const count = Array.isArray(d.issued) ? d.issued.length : readyRooms.length;
+        showToast(d.message || `🎉 สร้างร่างบิลเรียบร้อยแล้ว ${count} ห้อง! ตรวจแล้วกดส่งในแท็บ "ร่างรอส่ง"`, 'success');
+        setActiveTab('draft');
+        fetchBillingData();
+      } else {
+        showToast(d.message || 'ออกบิลไม่สำเร็จ', 'error');
       }
-      showToast(`🎉 สร้างร่างบิลเรียบร้อยแล้ว ${count} ห้อง! ตรวจแล้วกดส่งในแท็บ "ร่างรอส่ง"`, 'success');
-      setActiveTab('draft');
-      fetchBillingData();
     } catch (e: any) {
       showToast('เกิดข้อผิดพลาด: ' + e.message, 'error');
     } finally {
@@ -246,10 +246,10 @@ export default function OwnerMonthlyBillingPage() {
     if (!ok) return;
 
     try {
-      const res = await fetch('/api/owner/billing/send-drafts', {
+      const res = await fetch('/api/owner/billing/send', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids }),
+        body: JSON.stringify({ billIds: ids }),
       });
       const d = await res.json();
       showToast(d.message || (d.success ? 'ส่งบิลแล้ว' : 'ส่งบิลไม่สำเร็จ'), d.success ? 'success' : 'error');
@@ -301,7 +301,7 @@ export default function OwnerMonthlyBillingPage() {
           billId: receiveBill.id,
           method: receiveForm.method,
           amount: Number(receiveForm.amount),
-          paidAt: receiveForm.paidAt ? new Date(receiveForm.paidAt).toISOString() : undefined,
+          paidAt: receiveForm.paidAt || undefined,
           note: receiveForm.note.trim() || undefined,
         }),
       });
@@ -426,15 +426,21 @@ export default function OwnerMonthlyBillingPage() {
   const unpaidBills = bills.filter((b) => ['unpaid', 'overdue', 'pendingcorrection', 'partial'].includes(String(b.status).toLowerCase()));
   const paidBills = bills.filter((b) => b.status === 'Paid');
 
-  const filteredBills = (activeTab === 'unpaid' ? unpaidBills : activeTab === 'draft' ? draftBills : paidBills).filter((b) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchRoom = b.room_number?.toLowerCase().includes(q);
-      const matchName = b.tenant_name?.toLowerCase().includes(q);
-      if (!matchRoom && !matchName) return false;
-    }
-    return true;
-  });
+  const filteredBills = (activeTab === 'unpaid' ? unpaidBills : activeTab === 'draft' ? draftBills : paidBills)
+    .filter((b) => {
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchRoom = b.room_number?.toLowerCase().includes(q);
+        const matchName = b.tenant_name?.toLowerCase().includes(q);
+        if (!matchRoom && !matchName) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const numCmp = String(a.room_number || '').localeCompare(String(b.room_number || ''), undefined, { numeric: true });
+      if (numCmp !== 0) return numCmp;
+      return String(b.billing_cycle || '').localeCompare(String(a.billing_cycle || ''));
+    });
 
   // Financial MIS Totals (Filtered by current billing cycle)
   const unrecordedRoomsCount = Math.max(0, roomsWithContractCount - recordedRoomsCount);
@@ -466,7 +472,7 @@ export default function OwnerMonthlyBillingPage() {
     <div className="min-h-screen bg-slate-50 text-slate-900 p-4 sm:p-8 lg:p-10 space-y-6">
       {/* Toast Alert */}
       {toast && (
-        <div className={`fixed top-6 right-6 z-50 px-6 py-4 rounded-2xl shadow-2xl font-bold text-sm border flex items-center gap-3 transition-all ${
+        <div className={`fixed top-6 right-6 z-[60] px-6 py-4 rounded-2xl shadow-2xl font-bold text-sm border flex items-center gap-3 transition-all ${
           toast.type === 'success' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-rose-50 border-rose-300 text-rose-800'
         }`}>
           <span>{toast.type === 'success' ? '✅' : '⚠️'}</span>
@@ -514,8 +520,8 @@ export default function OwnerMonthlyBillingPage() {
       </div>
 
       {/* Financial MIS Metric Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs space-y-1">
+      <div className="bg-white border border-slate-200 rounded-md grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+        <div className="p-4 space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 block">ความคืบหน้าการจดบิล</span>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-black text-amber-800">{recordedRoomsCount}</span>
@@ -526,13 +532,13 @@ export default function OwnerMonthlyBillingPage() {
           </span>
         </div>
 
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs space-y-1">
+        <div className="p-4 space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500 block">ยอดเรียกเก็บรวม</span>
           <p className="text-2xl font-black text-slate-900 font-mono">฿{formatBaht(totalBilledAmount)}</p>
           <span className="text-[11px] text-slate-400 block">บิลที่ส่งแล้วรอบนี้</span>
         </div>
 
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs space-y-1">
+        <div className="p-4 space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">รับชำระแล้ว</span>
           <div className="flex items-baseline gap-2">
             <p className="text-2xl font-black text-emerald-700 font-mono">฿{formatBaht(totalPaidAmount)}</p>
@@ -540,7 +546,7 @@ export default function OwnerMonthlyBillingPage() {
           <span className="text-[11px] text-emerald-600 font-bold block">สำเร็จ {collectionRate}% (Realization)</span>
         </div>
 
-        <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-xs space-y-1">
+        <div className="p-4 space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-rose-700 block">ยอดค้างชำระ</span>
           <p className="text-2xl font-black text-rose-700 font-mono">฿{formatBaht(totalOutstandingAmount)}</p>
           <span className="text-[11px] text-slate-400 block">รอชำระ {unpaidBills.length} ห้อง</span>
@@ -548,20 +554,20 @@ export default function OwnerMonthlyBillingPage() {
       </div>
 
       {/* Auto-Payment Status Indicator */}
-      <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
+      <div className="px-4 py-2.5 rounded-md bg-emerald-50/70 border border-emerald-200 border-l-4 border-l-emerald-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
           <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
           <p className="text-emerald-900 font-bold">
             🤖 ระบบตรวจรับเงินอัตโนมัติ: <span className="font-normal">Dynamic QR พร้อมตรวจสอบยอดเงินเข้าผ่าน LINE Krungthai Connext แบบเรียลไทม์</span>
           </p>
         </div>
-        <span className="text-[11px] text-emerald-700 font-mono font-bold bg-white px-2.5 py-1 rounded-lg border border-emerald-200">
+        <span className="text-[11px] text-emerald-700 font-mono font-bold bg-white px-2.5 py-0.5 rounded-sm border border-emerald-200">
           Auto-Reconciliation Active
         </span>
       </div>
 
       {/* 4 Core Pipeline Tabs Bar */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center bg-white p-2.5 rounded-md border border-slate-200">
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 md:pb-0">
           <button
             onClick={() => setActiveTab('ready')}
@@ -845,8 +851,38 @@ export default function OwnerMonthlyBillingPage() {
       )}
 
       {/* Stage 3: Unpaid & Overdue */}
-      {activeTab === 'unpaid' && (
+      {activeTab === 'unpaid' && (() => {
+        const overdueItems = filteredBills
+          .filter((b) => Number(b.days_overdue) > 0)
+          .map((b) => ({
+            id: b.id,
+            room_number: b.room_number,
+            tenant_name: b.tenant_name || '-',
+            title: b.title || `บิลรอบ ${b.billing_cycle}`,
+            days_overdue: Number(b.days_overdue || 0),
+            outstanding: Number(b.outstanding ?? b.total_amount ?? b.amount),
+          }));
+        return (
         <div className="space-y-4">
+          {overdueItems.length > 0 && (
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-rose-50 border border-rose-200 px-4 py-3 rounded-md">
+              <p className="text-xs text-rose-800 font-bold">
+                🚨 มีห้องค้างชำระเกินกำหนด {overdueItems.length} รายการ — กดส่งประกาศและแจ้งเตือนผู้เช่าได้ทันที
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowOverdueModal(true)}
+                className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-md whitespace-nowrap cursor-pointer"
+              >
+                📢 ส่งประกาศ & แจ้งเตือน ({overdueItems.length} ห้อง)
+              </button>
+            </div>
+          )}
+          <OverdueNotifyModal
+            open={showOverdueModal}
+            onClose={() => setShowOverdueModal(false)}
+            bills={overdueItems}
+          />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredBills.length === 0 ? (
               <div className="col-span-full p-16 text-center text-slate-500 font-bold bg-white rounded-3xl border border-slate-200 shadow-xs">
@@ -915,15 +951,7 @@ export default function OwnerMonthlyBillingPage() {
                       </button>
                     )}
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                      {bill.meter_photo_url && (
-                        <button
-                          onClick={() => setSelectedMeterPhoto({ url: bill.meter_photo_url!, roomNumber: bill.room_number, cycle: bill.billing_cycle, reading: bill.electric_units })}
-                          className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>📸 ดูรูปมิเตอร์</span>
-                        </button>
-                      )}
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                       <button
                         onClick={() => setDisputeModalBill(bill)}
                         className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-200 cursor-pointer ml-auto"
@@ -955,7 +983,8 @@ export default function OwnerMonthlyBillingPage() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Stage 4: Paid Bills */}
       {activeTab === 'paid' && (

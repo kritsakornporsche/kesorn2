@@ -174,14 +174,14 @@ export async function priceMonthlyBill(sql: any, roomNumber: string, billingCycl
 
   const readings = await sql`
     SELECT units_used FROM meter_readings
-    WHERE room_id = ${room.id} AND type IN ('Electricity', 'Electric') AND billing_cycle = ${billingCycle} AND kind = 'cycle'
+    WHERE room_id = ${room.id} AND type IN ('Electricity', 'Electric', 'electric') AND billing_cycle = ${billingCycle} AND kind = 'cycle'
     ORDER BY id DESC LIMIT 1
   `;
   if (readings.length === 0) return { error: `ห้อง ${roomNumber} ยังไม่มีเลขมิเตอร์ของรอบ ${billingCycle}` };
 
   const contracts = await sql`
     SELECT tenant_id, occupants, start_date, move_in_bill_id FROM contracts
-    WHERE room_id = ${room.id} AND status = 'Active'
+    WHERE room_id = ${room.id} AND status IN ('Active', 'MoveOutPending')
     ORDER BY id DESC LIMIT 1
   `;
   if (contracts.length === 0 || !contracts[0].tenant_id) return { error: `ห้อง ${roomNumber} ไม่มีสัญญาเช่าที่ใช้งานอยู่` };

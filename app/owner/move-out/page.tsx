@@ -92,16 +92,16 @@ const todayBangkok = () => new Date().toLocaleDateString('en-CA', { timeZone: 'A
 const tabOf = (r: Row): Tab | null => (r.legacy ? (r.legacy_open ? 'Legacy' : 'Closed') : r.settlement && r.settlement.state !== 'Cancelled' ? r.settlement.state : null);
 
 function Check({ ok, label }: { ok: boolean; label: string }) {
-  return <span className={`text-[11px] font-bold ${ok ? 'text-emerald-400' : 'text-rose-400'}`}>{ok ? '✓' : '✕'} {label}</span>;
+  return <span className={`text-[11px] font-bold ${ok ? 'text-emerald-700' : 'text-rose-600'}`}>{ok ? '✓' : '✕'} {label}</span>;
 }
 
 function RefundDueBadge({ status, date }: { status: 'ok' | 'soon' | 'overdue' | null; date: string | null }) {
   if (!status || !date) return null;
-  const style = status === 'overdue' ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-    : status === 'soon' ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+  const style = status === 'overdue' ? 'bg-rose-50 border-rose-200 text-rose-700'
+    : status === 'soon' ? 'bg-amber-50 border-amber-200 text-amber-800'
       : 'bg-slate-100 border-slate-300 text-slate-700';
   const text = status === 'overdue' ? 'เลยกำหนดคืนเงินประกัน' : status === 'soon' ? 'ใกล้ครบกำหนดคืนเงินประกัน' : 'กำหนดคืนเงินประกัน';
-  return <span className={`px-3 py-1 rounded-xl border text-[11px] font-black ${style}`}>{status === 'overdue' ? '⚠️' : '⏰'} {text} {thaiDate(date)}</span>;
+  return <span className={`px-3 py-1 rounded-md border text-[11px] font-bold ${style}`}>{status === 'overdue' ? '⚠️' : '⏰'} {text} {thaiDate(date)}</span>;
 }
 
 export default function OwnerMoveOutPage() {
@@ -133,7 +133,7 @@ export default function OwnerMoveOutPage() {
 
   return (
     <div className="h-full w-full overflow-y-auto p-4 sm:p-8 max-w-6xl mx-auto space-y-6 pb-28 md:pb-12 bg-slate-50 min-h-screen">
-      <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs space-y-1">
+      <div className="bg-white p-5 rounded-md border border-slate-200 space-y-1">
         <h1 className="text-xl sm:text-2xl font-black text-slate-900">📦 ย้ายออก & เงินประกัน</h1>
         <p className="text-xs text-slate-500">
           แจ้งย้ายออก → บันทึกคืนห้อง (มิเตอร์วันคืนห้อง + บิลสุดท้าย) → ตรวจห้อง / ค่าเสียหาย → หักเงินประกัน → คืนเงิน
@@ -212,13 +212,13 @@ function useAction(onDone: () => void) {
 function Messages({ error, notice }: { error: string | null; notice: string | null }) {
   return (
     <>
-      {error && <p className="text-xs text-rose-400 font-bold">✕ {error}</p>}
-      {notice && !error && <p className="text-xs text-emerald-400 font-bold">✓ {notice}</p>}
+      {error && <p className="text-xs text-rose-600 font-bold">✕ {error}</p>}
+      {notice && !error && <p className="text-xs text-emerald-700 font-bold">✓ {notice}</p>}
     </>
   );
 }
 
-const inputClass = 'bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-primary shadow-xs';
+const inputClass = 'bg-white border border-slate-300 rounded-md px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-primary';
 
 function MoveOutCard({ row, onDone }: { row: Row; onDone: () => void }) {
   const s = row.settlement!;
@@ -228,7 +228,7 @@ function MoveOutCard({ row, onDone }: { row: Row; onDone: () => void }) {
   const c13 = s.clause13;
 
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4 shadow-xs">
+    <div className="bg-white border border-slate-200 rounded-md p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
           <h3 className="text-lg font-black text-slate-900">ห้อง {s.room_number}<TestRoomBadge roomNumber={s.room_number} /> · {row.tenant_name || '-'}</h3>
@@ -396,10 +396,10 @@ function MoveOutJobs({ s, onDone }: { s: Settlement; onDone: () => void }) {
   if (!canCreate && s.jobs.length === 0) return null;
   const open = s.jobs.filter((j) => ['Requested', 'Assigned', 'InProgress'].includes(String(j.state)));
   return (
-    <div className="p-4 rounded-2xl border border-sky-500/30 bg-sky-500/5 space-y-2 text-xs">
+    <div className="p-4 rounded-md border border-sky-200 bg-sky-50/50 space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-black text-slate-900">งานซ่อม / ทำความสะอาดของการย้ายออกนี้</p>
-        <a href="/owner/maintenance" className="text-[11px] text-sky-300 underline">ไปบอร์ดงาน</a>
+        <a href="/owner/maintenance" className="text-[11px] text-sky-700 font-bold underline">ไปบอร์ดงาน</a>
       </div>
       {s.jobs.length === 0 && <p className="text-slate-500">ยังไม่มีงาน</p>}
       {s.jobs.map((j) => (
@@ -411,7 +411,7 @@ function MoveOutJobs({ s, onDone }: { s: Settlement; onDone: () => void }) {
           </span>
         </div>
       ))}
-      {open.length > 0 && <p className="text-amber-300 font-bold">มีงานที่ยังไม่เสร็จ {open.length} งาน — ค่าใช้จ่ายของงานจะเข้าค่าเสียหายเมื่อเจ้าของหอตัดสินหลังงานเสร็จ (หักเงินประกันได้แม้งานยังไม่เสร็จ)</p>}
+      {open.length > 0 && <p className="text-amber-800 font-bold">มีงานที่ยังไม่เสร็จ {open.length} งาน — ค่าใช้จ่ายของงานจะเข้าค่าเสียหายเมื่อเจ้าของหอตัดสินหลังงานเสร็จ</p>}
       {canCreate && (
         <div className="flex flex-wrap gap-1.5">
           <select value={kind} onChange={(e) => setKind(e.target.value as any)} className={inputClass}>
@@ -419,10 +419,10 @@ function MoveOutJobs({ s, onDone }: { s: Settlement; onDone: () => void }) {
             <option value="repair">งานซ่อม</option>
           </select>
           <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="รายละเอียดงาน" className={`${inputClass} flex-1 min-w-[200px]`} />
-          <button onClick={create} disabled={busy} className="px-3 py-2 bg-sky-500 text-white font-black rounded-xl disabled:opacity-50">{busy ? 'กำลังสร้าง...' : '+ สร้างงานของการย้ายออก'}</button>
+          <button onClick={create} disabled={busy} className="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-md disabled:opacity-50 cursor-pointer">{busy ? 'กำลังสร้าง...' : '+ สร้างงานของการย้ายออก'}</button>
         </div>
       )}
-      {error && <p className="text-rose-400 font-bold">✕ {error}</p>}
+      {error && <p className="text-rose-600 font-bold">✕ {error}</p>}
     </div>
   );
 }
@@ -525,11 +525,11 @@ function MoneyBlock({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
   };
 
   return (
-    <div className="p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 space-y-3 text-xs">
+    <div className="p-4 rounded-md border border-emerald-200 bg-emerald-50/50 space-y-3 text-xs">
       <p className="text-sm font-black text-slate-900">เงินประกัน {m.projected ? '(ประมาณการก่อนหัก)' : ''}</p>
       {m.deposit_needs_confirmation ? (
         <div className="space-y-2">
-          <p className="text-rose-300 font-bold">สัญญานี้ไม่มีบิลค่าจอง/บิลเข้าอยู่ในระบบ — กรุณาตรวจและยืนยันยอดเงินประกันที่รับไว้จริง{m.suggested_deposit !== null ? ` (ค่าตั้งต้นจากสัญญา ${baht(m.suggested_deposit)})` : ''}</p>
+          <p className="text-rose-700 font-bold">สัญญานี้ไม่มีบิลค่าจอง/บิลเข้าอยู่ในระบบ — กรุณาตรวจและยืนยันยอดเงินประกันที่รับไว้จริง{m.suggested_deposit !== null ? ` (ค่าตั้งต้นจากสัญญา ${baht(m.suggested_deposit)})` : ''}</p>
           <div className="flex flex-wrap items-center gap-2">
             <input type="number" {...NUMBER_INPUT_PROPS} min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="ยอดเงินประกัน" className={`${inputClass} w-36`} />
             <select value={recordedAs} onChange={(e) => setRecordedAs(e.target.value as any)} className={inputClass}>
@@ -538,7 +538,7 @@ function MoneyBlock({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
               <option value="outside">รับนอกระบบ (ไม่เคยบันทึก)</option>
             </select>
             <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ที่มาของยอด เช่น ใบเสร็จเลขที่" className={`${inputClass} flex-1 min-w-[200px]`} />
-            <button onClick={confirmDeposit} disabled={act.busy} className="px-4 py-2 bg-sky-500 text-white font-black rounded-xl disabled:opacity-50">ยืนยันยอด</button>
+            <button onClick={confirmDeposit} disabled={act.busy} className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-md disabled:opacity-50 cursor-pointer">ยืนยันยอด</button>
           </div>
         </div>
       ) : (
@@ -551,25 +551,25 @@ function MoneyBlock({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
         </div>
       )}
       {m.projected && s.outstanding_total > (m.deposit || 0) && m.deposit !== null && (
-        <p className="text-amber-300 font-bold">ยอดค้างมากกว่าเงินประกัน — ผู้เช่าต้องชำระส่วนที่เหลือ {baht(s.outstanding_total - (m.deposit || 0))} เอง</p>
+        <p className="text-amber-800 font-bold">ยอดค้างมากกว่าเงินประกัน — ผู้เช่าต้องชำระส่วนที่เหลือ {baht(s.outstanding_total - (m.deposit || 0))} เอง</p>
       )}
 
       {s.state === 'Returned' && !m.deposit_needs_confirmation && (
-        <button onClick={settle} disabled={act.busy} className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl disabled:opacity-50">
+        <button onClick={settle} disabled={act.busy} className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-md disabled:opacity-50 cursor-pointer">
           {act.busy ? 'กำลังบันทึก...' : '✓ หักเงินประกันตามสรุปนี้'}
         </button>
       )}
       {s.state === 'Settled' && m.refund > 0 && (
         <div className="space-y-1">
-          <label className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-white font-black rounded-xl cursor-pointer">
+          <label className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-white font-bold rounded-md cursor-pointer">
             {act.busy ? '⏳ กำลังบันทึก...' : `📤 แนบสลิปโอนคืน ${baht(m.refund)} และปิดเรื่อง`}
             <input type="file" accept="image/jpeg,image/png,application/pdf" className="hidden" disabled={act.busy} onChange={uploadSlip} />
           </label>
-          {fileError && <p className="text-rose-400 font-bold">✕ {fileError}</p>}
+          {fileError && <p className="text-rose-600 font-bold">✕ {fileError}</p>}
         </div>
       )}
       {s.state === 'Closed' && (
-        <p className="text-emerald-400 font-bold">
+        <p className="text-emerald-700 font-bold">
           ✓ ปิดเรื่องแล้ว{m.refunded_at ? ` · คืนเงินเมื่อ ${new Date(m.refunded_at).toLocaleString('th-TH')}` : ''}
           {m.has_refund_file && <> · <a href={`/api/move-out/${s.id}/refund-file`} target="_blank" rel="noreferrer" className="underline">ดูสลิปคืนเงิน</a></>}
         </p>

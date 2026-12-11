@@ -500,18 +500,8 @@ export default function TenantBillingPage() {
                          </div>
                        </div>
 
-                       {/* Auxiliary Tools: View Meter Photo & Request Correction */}
+                       {/* Auxiliary Tools: Receipts & Request Correction */}
                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
-                         {bill.meter_photo_url && (
-                           <button
-                             onClick={() => handleOpenMeterPhoto(bill)}
-                             className="px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                           >
-                             <span>📸</span>
-                             <span>ดูรูปหลักฐานมิเตอร์</span>
-                           </button>
-                         )}
-
                          {receipts.map((p) => (
                            <a
                              key={p.id}
@@ -754,7 +744,7 @@ export default function TenantBillingPage() {
       {/* QR Code Modal */}
       {modalType === 'qr' && selectedBill && (
          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in p-4 overflow-y-auto">
-           <div className="bg-card rounded-[2.5rem] w-full max-w-sm p-8 overflow-hidden shadow-2xl relative animate-in zoom-in-95 border border-border my-auto">
+           <div className="bg-card rounded-lg w-full max-w-sm p-8 overflow-hidden shadow-2xl relative animate-in zoom-in-95 border border-border my-auto">
              <button onClick={() => setModalType(null)} className="absolute top-5 right-5 h-8 w-8 flex items-center justify-center rounded-full hover:bg-white/10 text-muted-foreground cursor-pointer">✕</button>
              <h2 className="text-lg font-black text-white mb-4 text-center">สแกนชำระเงิน</h2>
              
@@ -805,12 +795,12 @@ export default function TenantBillingPage() {
       {/* Upload Slip Modal */}
       {modalType === 'upload' && selectedBill && (
          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in p-4">
-           <div className="bg-card rounded-[2.5rem] w-full max-w-md p-10 overflow-hidden shadow-2xl relative animate-in zoom-in-95">
+           <div className="bg-card rounded-lg w-full max-w-md p-10 overflow-hidden shadow-2xl relative animate-in zoom-in-95">
              <button onClick={() => setModalType(null)} className="absolute top-6 right-6 h-10 w-10 flex items-center justify-center rounded-full hover:bg-black/5 text-muted-foreground" disabled={uploading}>✕</button>
              <h2 className="text-xl font-black text-foreground mb-2">อัพโหลดหลักฐาน</h2>
              <p className="text-sm text-muted-foreground font-medium mb-8">กรุณาแนบภาพสลิปที่เห็นยอดเงินและเวลาจัดเจน</p>
              
-             <div className="border-2 border-dashed border-border rounded-[2rem] p-10 flex flex-col items-center justify-center bg-card relative group hover:border-primary transition-colors mb-6 cursor-pointer">
+             <div className="border-2 border-dashed border-border rounded-lg p-10 flex flex-col items-center justify-center bg-card relative group hover:border-primary transition-colors mb-6 cursor-pointer">
                 <input 
                    type="file" 
                    accept="image/*" 

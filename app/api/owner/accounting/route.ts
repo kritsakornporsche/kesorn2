@@ -4,6 +4,33 @@ import { auth } from '@/auth';
 import { requireRole } from '@/lib/authz';
 import { testRoomAccountSql } from '@/lib/test-rooms';
 
+const CATEGORY_TH: Record<string, string> = {
+  rent: 'ค่าเช่าห้องและสาธารณูปโภค',
+  electricity: 'ค่าไฟฟ้า',
+  water: 'ค่าน้ำประปา',
+  cleaning: 'ค่าทำความสะอาด',
+  maintenance: 'ค่าซ่อมบำรุง',
+  internet: 'ค่าอินเทอร์เน็ต',
+  deposit: 'เงินประกันสัญญา',
+  'deposit offset': 'หักเงินประกันชำระหนี้',
+  deposit_offset: 'หักเงินประกันชำระหนี้',
+  'deposit refund': 'คืนเงินประกัน',
+  deposit_refund: 'คืนเงินประกัน',
+  depositrefund: 'คืนเงินประกัน',
+  deposit_forfeit: 'ยึดเงินประกัน',
+  deposit_reclass: 'ปรับปรุงเงินประกันแบบเดิม',
+  booking: 'ค่าจองห้องพัก',
+  damage: 'ค่าเสียหาย',
+  common: 'ค่าส่วนกลาง',
+  other: 'อื่นๆ',
+};
+
+function categoryLabelTh(cat: unknown): string {
+  const raw = String(cat || '').trim();
+  if (!raw) return '-';
+  return CATEGORY_TH[raw.toLowerCase()] || raw;
+}
+
 export async function GET(req: Request) {
   try {
     const session = await auth();
@@ -32,7 +59,7 @@ export async function GET(req: Request) {
       ...t,
       is_test_room: Boolean(Number(t.is_test_room)),
       legacy: (t.type === 'Income' && t.category === 'Deposit') || (t.type === 'Expense' && t.category === 'Deposit Refund'),
-      category_label: t.category === 'deposit_reclass' ? 'ปรับปรุงเงินประกันแบบเดิม' : t.category,
+      category_label: categoryLabelTh(t.category),
     }));
 
     // Monthly summary

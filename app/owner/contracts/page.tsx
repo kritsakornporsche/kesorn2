@@ -895,7 +895,7 @@ export default function OwnerContractsPage() {
         {/* Modal 1: Create Contract (name / address typed from the ID card — no OCR, commit 24c) */}
         {isCreateModalOpen && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-6 overflow-y-auto">
-            <div className="bg-card rounded-[36px] w-full max-w-2xl border border-border shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
+            <div className="bg-card rounded-lg w-full max-w-2xl border border-border shadow-2xl flex flex-col max-h-[90vh] overflow-hidden">
               <div className="bg-slate-50 border-b border-border p-8 flex items-center justify-between shrink-0">
                 <div>
                   <h2 className="text-2xl font-black text-foreground">📝 บันทึกผู้เช่าเดิม (ก่อนใช้ระบบ)</h2>
@@ -1066,7 +1066,7 @@ export default function OwnerContractsPage() {
         {/* Modal 2: Contract Renewal */}
         {renewingContract && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-6 overflow-y-auto">
-            <div className="bg-card rounded-[36px] w-full max-w-xl border border-border shadow-2xl overflow-hidden">
+            <div className="bg-card rounded-lg w-full max-w-xl border border-border shadow-2xl overflow-hidden">
               <div className="bg-slate-50 border-b border-border p-8 flex items-center justify-between">
                 <div>
                   <h2 className="text-2xl font-black text-foreground">🔄 ต่ออายุสัญญาเช่า</h2>
@@ -1130,7 +1130,7 @@ export default function OwnerContractsPage() {
         {/* Modal 2.1: Contract Renewal Rejection Modal */}
         {rejectingContract && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-6 overflow-y-auto">
-            <div className="bg-card rounded-[36px] w-full max-w-lg border border-border shadow-2xl overflow-hidden">
+            <div className="bg-card rounded-lg w-full max-w-lg border border-border shadow-2xl overflow-hidden">
               <div className="bg-slate-50 border-b border-border p-6 flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-black text-rose-600">✕ ปฏิเสธคำขอต่อสัญญาเช่า</h2>
@@ -1189,7 +1189,7 @@ export default function OwnerContractsPage() {
         {/* Upload Signed Paper Contract Modal */}
         {uploadingContract && (
           <div className="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200">
-            <div className="bg-card rounded-[36px] w-full max-w-xl border border-border shadow-2xl overflow-hidden my-auto">
+            <div className="bg-card rounded-lg w-full max-w-xl border border-border shadow-2xl overflow-hidden my-auto">
               <div className="bg-slate-50 border-b border-border p-6 flex items-center justify-between">
                 <div>
                   <h2 className="text-xl font-black text-foreground flex items-center gap-2">

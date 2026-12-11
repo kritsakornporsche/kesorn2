@@ -109,17 +109,16 @@ export default function RoomMeterDetailPage() {
   const fetchRoomData = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
-      const [historyRes, iotRes] = await Promise.all([
-        fetch(`/api/owner/meters/summary?roomId=${roomId}`),
-        fetch('/api/features/iot-meter').catch(() => null),
-      ]);
-
+      const historyRes = await fetch(`/api/owner/meters/summary?roomId=${roomId}`);
       const hData = await historyRes.json();
       if (hData.success) {
         setRoom(hData.room);
         setHistory(hData.history || []);
 
         const targetRoomNumber = String(hData.room.room_number).toUpperCase();
+        const iotRes = await fetch(
+          `/api/features/iot-meter?logsRoom=${encodeURIComponent(targetRoomNumber)}`
+        ).catch(() => null);
 
         if (iotRes && iotRes.ok) {
           try {

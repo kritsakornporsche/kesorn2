@@ -64,14 +64,14 @@ export async function GET(req: Request) {
         mr.current_reading as meter_current_reading
       FROM bills b
       LEFT JOIN tenants t ON b.tenant_id = t.id
-      LEFT JOIN rooms r ON r.id = t.room_id OR r.room_number = b.room_number
-      LEFT JOIN dormitory_profile dp ON 1=1
+      LEFT JOIN rooms r ON r.id = COALESCE((SELECT r2.id FROM rooms r2 WHERE r2.room_number = b.room_number LIMIT 1), t.room_id)
+      LEFT JOIN dormitory_profile dp ON dp.id = (SELECT dp2.id FROM dormitory_profile dp2 ORDER BY dp2.id ASC LIMIT 1)
       LEFT JOIN meter_readings mr ON mr.id = (
         SELECT mr3.id 
         FROM meter_readings mr3 
         WHERE mr3.room_id = r.id 
           AND (mr3.billing_cycle = b.billing_cycle OR mr3.billing_cycle IS NULL)
-          AND (mr3.type = 'Electricity' OR mr3.type = 'Electric')
+          AND mr3.type IN ('Electricity', 'Electric', 'electric')
         ORDER BY (mr3.kind = 'cycle') DESC, mr3.id DESC 
         LIMIT 1
       )

@@ -45,7 +45,7 @@ export default function DormRulesCard({ dormId }: { dormId?: number }) {
   }, [dormId]);
 
   return (
-    <div className="bg-white rounded-[2.5rem] p-6 sm:p-10 border border-slate-200 shadow-xs">
+    <div className="bg-white rounded-lg p-6 sm:p-10 border border-slate-200 shadow-xs">
       <div className="flex items-center justify-between mb-6 sm:mb-8">
         <h3 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-3">
           <span className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center text-sm shadow-md">⚖️</span>
@@ -107,7 +107,7 @@ export default function DormRulesCard({ dormId }: { dormId?: number }) {
         >
           <div 
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-[2rem] p-6 border border-slate-200 space-y-4 cursor-default shadow-2xl"
+            className="max-w-md w-full bg-white rounded-lg p-6 border border-slate-200 space-y-4 cursor-default shadow-2xl"
           >
             <div className="flex justify-between items-start border-b border-slate-200 pb-3">
               <div>

@@ -172,15 +172,15 @@ export default function ChatWidget({ dormId: dormIdProp, ownerName, initialConve
           onClick={openChat}
           disabled={loading}
           aria-label="ติดต่อหอพัก"
-          className="w-16 h-16 rounded-[2rem] bg-gradient-to-br from-purple-700 to-indigo-700 text-white shadow-2xl shadow-purple-700/30 flex items-center justify-center hover:scale-110 active:scale-95 transition-all group"
+          className="w-16 h-16 rounded-lg bg-gradient-to-br from-purple-700 to-indigo-700 text-white shadow-2xl shadow-purple-700/30 flex items-center justify-center hover:scale-110 active:scale-95 transition-all group"
         >
           <svg className="w-8 h-8 group-hover:rotate-12 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
           </svg>
-          {loading && <div className="absolute inset-0 bg-white/20 animate-pulse rounded-[2rem]" />}
+          {loading && <div className="absolute inset-0 bg-white/20 animate-pulse rounded-lg" />}
         </button>
       ) : (
-        <div className="w-[360px] sm:w-96 h-[520px] bg-card text-foreground rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border border-border animate-in slide-in-from-bottom-8 duration-300">
+        <div className="w-[360px] sm:w-96 h-[520px] bg-card text-foreground rounded-lg shadow-2xl flex flex-col overflow-hidden border border-border animate-in slide-in-from-bottom-8 duration-300">
           {/* Header */}
           <div className="p-5 bg-gradient-to-r from-purple-800 via-purple-700 to-indigo-800 text-white flex items-center justify-between shadow-md shrink-0">
             <div className="flex items-center gap-3">

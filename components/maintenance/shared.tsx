@@ -51,21 +51,21 @@ export const CHARGE_REASON_TEXT: Record<ChargeReason, string> = {
   tenant_damage: 'ผู้เช่าทำเสียหาย (บิลค่าเสียหาย)', wear_and_tear: 'เสื่อมตามสภาพ (ไม่เก็บเงิน)', service: 'ค่าบริการ (บิลค่าบริการ)',
 };
 const STATE_STYLE: Record<State, string> = {
-  Requested: 'bg-amber-500/10 border-amber-500/40 text-amber-300',
-  Assigned: 'bg-sky-500/10 border-sky-500/40 text-sky-300',
-  InProgress: 'bg-blue-500/10 border-blue-500/40 text-blue-300',
-  Done: 'bg-orange-500/10 border-orange-500/40 text-orange-300',
-  Closed: 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300',
-  Cancelled: 'bg-slate-500/10 border-slate-500/40 text-slate-300',
-  Rejected: 'bg-rose-500/10 border-rose-500/40 text-rose-300',
+  Requested: 'bg-amber-50 border-amber-200 text-amber-800',
+  Assigned: 'bg-sky-50 border-sky-200 text-sky-800',
+  InProgress: 'bg-blue-50 border-blue-200 text-blue-800',
+  Done: 'bg-orange-50 border-orange-200 text-orange-800',
+  Closed: 'bg-emerald-50 border-emerald-200 text-emerald-700',
+  Cancelled: 'bg-slate-100 border-slate-300 text-slate-700',
+  Rejected: 'bg-rose-50 border-rose-200 text-rose-700',
 };
 
 export const baht = (n: number | null | undefined) => `฿${Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const thaiDateTime = (v: string | null | undefined) => (v ? new Date(v).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '-');
 
 export function StateBadge({ job }: { job: Job }) {
-  const style = job.state ? STATE_STYLE[job.state] : 'bg-slate-500/10 border-slate-500/40 text-slate-300';
-  return <span className={`px-3 py-1 rounded-full border text-[11px] font-black ${style}`}>{job.status_text}</span>;
+  const style = job.state ? STATE_STYLE[job.state] : 'bg-slate-100 border-slate-300 text-slate-700';
+  return <span className={`px-3 py-1 rounded-full border text-[11px] font-bold ${style}`}>{job.status_text}</span>;
 }
 
 /** Photos of a job (report / done), opened in a preview. */
@@ -126,13 +126,13 @@ export function PhotoPicker({ value, onChange }: { value: { dataUrl: string; byt
           </div>
         ))}
         {value.length < MAX_PHOTOS && (
-          <label className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold rounded-xl border border-white/10 cursor-pointer">
+          <label className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-md border border-slate-300 cursor-pointer transition-colors">
             📷 แนบรูป ({value.length}/{MAX_PHOTOS})
             <input type="file" accept="image/jpeg,image/png" multiple className="hidden" onChange={(e) => { const f = e.target.files; pick(f); e.target.value = ''; }} />
           </label>
         )}
       </div>
-      {error && <p className="text-xs text-rose-400 font-bold">✕ {error}</p>}
+      {error && <p className="text-xs text-rose-600 font-bold">✕ {error}</p>}
     </div>
   );
 }

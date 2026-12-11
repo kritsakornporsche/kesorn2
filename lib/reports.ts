@@ -6,7 +6,7 @@
 // Managers get occupancy and unpaid bills only (no income, expense or deposits).
 
 import { getDb } from '@/lib/db';
-import { bangkokDate } from '@/lib/billing';
+import { bangkokDate, getRates } from '@/lib/billing';
 import { unpaidBillsToday, type UnpaidBill } from '@/lib/payments';
 import { withTransaction } from '@/lib/bill-status';
 import { depositBase } from '@/lib/moveOut';
@@ -120,6 +120,47 @@ export function billWeights(b: BillForSplit): Weights {
   return Object.values(w).some((v) => (v || 0) > 0) ? w : { other: 1 };
 }
 
+export interface MonthlyLedgerRow {
+  roomNumber: string;
+  roomType: string;
+  prevReading: number | null;
+  currReading: number | null;
+  unitsUsed: number;
+  electricRate: number;
+  electricAmount: number;
+  occupants: number;
+  waterAmount: number;
+  roomAmount: number;
+  prevOverdue: number;
+  commonFee: number;
+  totalAmount: number;
+  paidAmount: number;
+  billStatus: string | null;
+  note: string;
+}
+
+export interface MonthlyLedger {
+  dormName: string;
+  electricityRate: number;
+  waterRate: number;
+  commonFeeRate: number;
+  rows: MonthlyLedgerRow[];
+  summary: {
+    totalUnitsUsed: number;
+    totalElectricAmount: number;
+    totalOccupants: number;
+    totalWaterAmount: number;
+    totalRoomAmount: number;
+    totalPrevOverdue: number;
+    totalCommonFee: number;
+    totalBilled: number;
+    totalPaid: number;
+    totalOutstanding: number;
+    occupiedCount: number;
+    vacantCount: number;
+  };
+}
+
 export interface OwnerReport {
   month: string;
   generatedAt: string;
@@ -137,6 +178,7 @@ export interface OwnerReport {
   };
   occupancy: { occupied: number; total: number; rate: number };
   unpaid: { count: number; total: number; bills: UnpaidBill[] };
+  ledger: MonthlyLedger;
 }
 
 async function incomeSplit(sql: any, first: string, last: string) {
@@ -208,6 +250,180 @@ export async function legacyDeposits(sql: any): Promise<{ count: number; amount:
   });
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+async function buildMonthlyLedger(sql: any, month: string): Promise<MonthlyLedger> {
+  const rates = await getRates(sql);
+  const dormRows = await sql('SELECT name FROM dormitory_profile LIMIT 1', []);
+  const dormName = String(dormRows[0]?.name || 'หอพักเกษร 2');
+
+  const rooms = await sql(
+    `SELECT id, room_number, room_type, price, status FROM rooms WHERE ${notTestRoomSql('room_number')} ORDER BY CAST(room_number AS UNSIGNED), room_number`,
+    []
+  );
+
+  const meterRows = await sql(
+    `SELECT room_id, previous_reading, current_reading, units_used
+     FROM meter_readings
+     WHERE billing_cycle = ? AND kind = 'cycle'
+     ORDER BY id DESC`,
+    [month]
+  );
+  const meterByRoom = new Map<number, any>();
+  for (const m of meterRows as any[]) {
+    if (!meterByRoom.has(Number(m.room_id))) meterByRoom.set(Number(m.room_id), m);
+  }
+
+  const contractRows = await sql(
+    `SELECT room_id, occupants, status
+     FROM contracts
+     WHERE status IN ('Active', 'MoveOutPending')
+     ORDER BY id DESC`,
+    []
+  );
+  const contractByRoom = new Map<number, any>();
+  for (const c of contractRows as any[]) {
+    if (!contractByRoom.has(Number(c.room_id))) contractByRoom.set(Number(c.room_id), c);
+  }
+
+  const billRows = await sql(
+    `SELECT b.id, b.room_number, b.amount, b.room_amount, b.electric_units, b.electric_amount,
+            b.water_amount, b.common_fee, b.penalty_amount, b.status,
+            COALESCE((SELECT SUM(bp.amount) FROM bill_payments bp WHERE bp.bill_id = b.id AND bp.voided_at IS NULL), 0) AS paid_total
+     FROM bills b
+     WHERE b.billing_cycle = ? AND LOWER(b.status) <> 'cancelled' AND COALESCE(b.bill_type, 'monthly') <> 'booking'
+     ORDER BY b.id DESC`,
+    [month]
+  );
+  const billByRoom = new Map<string, any>();
+  for (const b of billRows as any[]) {
+    const key = String(b.room_number);
+    if (!billByRoom.has(key)) billByRoom.set(key, b);
+  }
+
+  const prevOverdueRows = await sql(
+    `SELECT b.room_number,
+            SUM(GREATEST(0, b.amount + COALESCE(b.penalty_amount, 0) - COALESCE((
+              SELECT SUM(bp.amount) FROM bill_payments bp WHERE bp.bill_id = b.id AND bp.voided_at IS NULL
+            ), 0))) AS overdue_amount
+     FROM bills b
+     WHERE b.billing_cycle < ? AND b.billing_cycle REGEXP '^[0-9]{4}-[0-9]{2}$'
+       AND LOWER(b.status) IN ('unpaid', 'overdue', 'partial')
+     GROUP BY b.room_number`,
+    [month]
+  );
+  const prevOverdueByRoom = new Map<string, number>();
+  for (const p of prevOverdueRows as any[]) {
+    prevOverdueByRoom.set(String(p.room_number), round2(Number(p.overdue_amount || 0)));
+  }
+
+  const rows: MonthlyLedgerRow[] = [];
+  let totalUnitsUsed = 0;
+  let totalElectricAmount = 0;
+  let totalOccupants = 0;
+  let totalWaterAmount = 0;
+  let totalRoomAmount = 0;
+  let totalPrevOverdue = 0;
+  let totalCommonFee = 0;
+  let totalBilled = 0;
+  let totalPaid = 0;
+  let occupiedCount = 0;
+  let vacantCount = 0;
+
+  for (const r of rooms as any[]) {
+    const roomId = Number(r.id);
+    const roomNumber = String(r.room_number);
+    const meter = meterByRoom.get(roomId);
+    const contract = contractByRoom.get(roomId);
+    const bill = billByRoom.get(roomNumber);
+
+    const isOccupied = String(r.status || '').toLowerCase() === 'occupied' || !!bill;
+    if (String(r.status || '').toLowerCase() === 'occupied') occupiedCount++;
+    else vacantCount++;
+
+    const prevReading = meter?.previous_reading !== undefined && meter?.previous_reading !== null ? Number(meter.previous_reading) : null;
+    const currReading = meter?.current_reading !== undefined && meter?.current_reading !== null ? Number(meter.current_reading) : null;
+    const unitsUsed = bill ? Number(bill.electric_units || 0) : Number(meter?.units_used || 0);
+    const electricAmount = bill ? round2(Number(bill.electric_amount || 0)) : round2(unitsUsed * rates.electricityPerUnit);
+    const electricRate = unitsUsed > 0 && electricAmount > 0 ? round2(electricAmount / unitsUsed) : rates.electricityPerUnit;
+
+    const waterAmount = bill ? round2(Number(bill.water_amount || 0)) : 0;
+    const occupants = contract ? Number(contract.occupants || 1) : (waterAmount > 0 && rates.waterPerPerson > 0 ? Math.max(1, Math.round(waterAmount / rates.waterPerPerson)) : (isOccupied ? 1 : 0));
+    const roomAmount = bill ? round2(Number(bill.room_amount ?? r.price ?? 0)) : 0;
+    const prevOverdue = round2((prevOverdueByRoom.get(roomNumber) || 0) + Number(bill?.penalty_amount || 0));
+    const commonFee = bill ? round2(Number(bill.common_fee || 0)) : 0;
+    const totalAmount = bill ? round2(Number(bill.amount || 0) + Number(bill.penalty_amount || 0)) : 0;
+    const paidAmount = bill ? round2(Number(bill.paid_total || 0)) : 0;
+
+    let note = 'ว่าง';
+    if (bill) {
+      const st = String(bill.status || '').toLowerCase();
+      if (st === 'paid') note = 'อยู่ · ชำระแล้ว';
+      else if (st === 'overdue') note = 'อยู่ · เกินกำหนด';
+      else if (st === 'unpaid' || st === 'partial') note = 'อยู่ · ค้างชำระ';
+      else if (st === 'draft') note = 'อยู่ · บิลร่าง';
+      else note = 'อยู่';
+    } else if (String(r.status || '').toLowerCase() === 'occupied') {
+      note = 'อยู่';
+    } else if (String(r.status || '').toLowerCase() === 'maintenance') {
+      note = 'ปิดปรับปรุง';
+    } else if (String(r.status || '').toLowerCase() === 'reserved') {
+      note = 'ติดจอง';
+    }
+
+    totalUnitsUsed = round2(totalUnitsUsed + unitsUsed);
+    totalElectricAmount = round2(totalElectricAmount + electricAmount);
+    totalOccupants += occupants;
+    totalWaterAmount = round2(totalWaterAmount + waterAmount);
+    totalRoomAmount = round2(totalRoomAmount + roomAmount);
+    totalPrevOverdue = round2(totalPrevOverdue + prevOverdue);
+    totalCommonFee = round2(totalCommonFee + commonFee);
+    totalBilled = round2(totalBilled + totalAmount);
+    totalPaid = round2(totalPaid + paidAmount);
+
+    rows.push({
+      roomNumber,
+      roomType: String(r.room_type || ''),
+      prevReading,
+      currReading,
+      unitsUsed,
+      electricRate,
+      electricAmount,
+      occupants,
+      waterAmount,
+      roomAmount,
+      prevOverdue,
+      commonFee,
+      totalAmount,
+      paidAmount,
+      billStatus: bill ? String(bill.status) : null,
+      note,
+    });
+  }
+
+  return {
+    dormName,
+    electricityRate: rates.electricityPerUnit,
+    waterRate: rates.waterPerPerson,
+    commonFeeRate: rates.commonFee,
+    rows,
+    summary: {
+      totalUnitsUsed,
+      totalElectricAmount,
+      totalOccupants,
+      totalWaterAmount,
+      totalRoomAmount,
+      totalPrevOverdue,
+      totalCommonFee,
+      totalBilled,
+      totalPaid,
+      totalOutstanding: round2(Math.max(0, totalBilled - totalPaid)),
+      occupiedCount,
+      vacantCount,
+    },
+  };
+}
+
 /** The report of a month (YYYY-MM). `now` decides "today" for occupancy and unpaid bills. */
 export async function ownerReport(month: string, role: 'owner' | 'manager', now: Date): Promise<OwnerReport> {
   const sql = getDb();
@@ -220,6 +436,7 @@ export async function ownerReport(month: string, role: 'owner' | 'manager', now:
 
   // Same formula as the dashboard (lib/payments unpaidBillsToday): amount + late fee to today − payments, never below 0
   const unpaid = await unpaidBillsToday(sql, now, { excludeTestRooms: true });
+  const ledger = await buildMonthlyLedger(sql, month);
 
   const report: OwnerReport = {
     month,
@@ -228,6 +445,7 @@ export async function ownerReport(month: string, role: 'owner' | 'manager', now:
     money: null,
     occupancy: { occupied: occupiedRooms, total: totalRooms, rate: totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 1000) / 10 : 0 },
     unpaid,
+    ledger,
   };
   if (role !== 'owner') return report;
 
@@ -281,10 +499,63 @@ export function reportCsv(r: OwnerReport): string {
   };
   const num = (n: number) => n.toFixed(2);
   const rows: unknown[][] = [
-    ['รายงานหอพัก', thaiMonth(r.month)],
+    [`บัญชี${r.ledger.dormName}`],
+    [`เดือน${thaiMonth(r.month)}`],
     ['สร้างเมื่อ', new Date(r.generatedAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })],
     [],
+    [
+      'ห้อง',
+      `ค่าไฟ (หน่วยละ ${r.ledger.electricityRate} บาท)`, '', '', '', '',
+      `ค่าน้ำ (คนละ ${r.ledger.waterRate} บาท)`, '',
+      'ค่าห้องพัก',
+      'ค้างเดือนก่อน/ค่าปรับ',
+      `ค่าส่วนกลาง (${r.ledger.commonFeeRate} บาท)`,
+      'รวม',
+      'จ่ายแล้ว',
+      'หมายเหตุ',
+    ],
+    [
+      '',
+      'เลขครั้งก่อน', 'เลขครั้งนี้', 'จำนวนหน่วยที่ใช้ไป', 'หน่วยละ', 'เป็นเงิน',
+      'จำนวน(คน)', 'เป็นเงิน',
+      '', '', '', '', '', '',
+    ],
   ];
+  for (const row of r.ledger.rows) {
+    rows.push([
+      row.roomNumber,
+      row.prevReading ?? '',
+      row.currReading ?? '',
+      row.unitsUsed,
+      row.electricRate,
+      num(row.electricAmount),
+      row.occupants || '',
+      num(row.waterAmount),
+      num(row.roomAmount),
+      row.prevOverdue > 0 ? num(row.prevOverdue) : '',
+      num(row.commonFee),
+      num(row.totalAmount),
+      row.paidAmount > 0 ? num(row.paidAmount) : '',
+      row.note,
+    ]);
+  }
+  const s = r.ledger.summary;
+  rows.push([
+    `รวมสรุปยอด (${r.ledger.rows.length} ห้อง)`,
+    '', '',
+    s.totalUnitsUsed,
+    '',
+    num(s.totalElectricAmount),
+    s.totalOccupants,
+    num(s.totalWaterAmount),
+    num(s.totalRoomAmount),
+    num(s.totalPrevOverdue),
+    num(s.totalCommonFee),
+    num(s.totalBilled),
+    num(s.totalPaid),
+    `ค้างชำระ ${num(s.totalOutstanding)}`,
+  ]);
+  rows.push([]);
   if (r.money) {
     rows.push(['รายรับแยกประเภท', 'บาท']);
     for (const i of r.money.income) rows.push([i.label, num(i.amount)]);

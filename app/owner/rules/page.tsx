@@ -387,7 +387,7 @@ export default function OwnerRulesPage() {
             กำลังโหลดกฎระเบียบของ {selectedDormName}...
           </div>
         ) : filteredRules.length === 0 ? (
-          <div className="p-12 text-center bg-card rounded-[2.5rem] border border-border space-y-4">
+          <div className="p-12 text-center bg-card rounded-lg border border-border space-y-4">
             <span className="text-4xl">📜</span>
             <h3 className="text-lg font-bold text-foreground">ยังไม่มีกฎระเบียบในหมวดหมู่นี้</h3>
             <p className="text-xs text-muted-foreground max-w-md mx-auto">
@@ -408,7 +408,7 @@ export default function OwnerRulesPage() {
             {filteredRules.map((rule, idx) => (
               <div
                 key={rule.id}
-                className={`bg-white rounded-[2rem] border p-6 space-y-4 transition-all shadow-xs ${
+                className={`bg-white rounded-lg border p-6 space-y-4 transition-all shadow-xs ${
                   rule.is_active === 1 ? 'border-slate-200 bg-white' : 'border-rose-200 opacity-60 bg-slate-50'
                 }`}
               >
@@ -480,7 +480,7 @@ export default function OwnerRulesPage() {
         {/* Modal: Add Rule */}
         {isAddModalOpen && (
           <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-            <div className="max-w-md w-full bg-white rounded-[2rem] p-6 sm:p-8 border border-slate-200 space-y-5 shadow-2xl my-auto">
+            <div className="max-w-md w-full bg-white rounded-lg p-6 sm:p-8 border border-slate-200 space-y-5 shadow-2xl my-auto">
               <div className="flex justify-between items-start border-b border-slate-200 pb-3">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-widest text-primary">เพิ่มระเบียบหอพัก</span>
@@ -563,7 +563,7 @@ export default function OwnerRulesPage() {
         {/* Modal: Edit Rule */}
         {editingRule && (
           <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-            <div className="max-w-md w-full bg-white rounded-[2rem] p-6 sm:p-8 border border-slate-200 space-y-5 shadow-2xl my-auto">
+            <div className="max-w-md w-full bg-white rounded-lg p-6 sm:p-8 border border-slate-200 space-y-5 shadow-2xl my-auto">
               <div className="flex justify-between items-start border-b border-slate-200 pb-3">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-widest text-primary">แก้ไขกฎระเบียบ</span>
@@ -644,7 +644,7 @@ export default function OwnerRulesPage() {
         {/* Modal: Clone from Another Dorm */}
         {isCloneModalOpen && (
           <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200">
-            <div className="max-w-md w-full bg-white rounded-[2rem] p-6 sm:p-8 border border-slate-200 space-y-5 shadow-2xl my-auto">
+            <div className="max-w-md w-full bg-white rounded-lg p-6 sm:p-8 border border-slate-200 space-y-5 shadow-2xl my-auto">
               <div className="flex justify-between items-start border-b border-slate-200 pb-3">
                 <div>
                   <span className="text-[10px] font-black uppercase tracking-widest text-primary">คัดลอกกฎระเบียบ (Template)</span>

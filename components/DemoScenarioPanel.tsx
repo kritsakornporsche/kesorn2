@@ -39,6 +39,13 @@ export default function DemoScenarioPanel() {
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [snapshotSavedAt, setSnapshotSavedAt] = useState<string | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const isEnabled =
     process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEMO_PANEL === 'true';
@@ -154,23 +161,40 @@ export default function DemoScenarioPanel() {
     }
   };
 
+  const liveTimeText = now
+    ? now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : '';
+  const liveDateText = now
+    ? now.toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: '2-digit' })
+    : '';
+
   return (
     <div className="fixed right-0 top-1/2 -translate-y-1/2 z-50 flex items-center">
-      {/* Toggle tab */}
+      {/* Toggle tab with live recording timestamp */}
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Demo & Snapshot Panel"
-        className="px-1.5 py-2.5 bg-white/90 hover:bg-slate-50 border border-r-0 border-slate-200 rounded-l-xl shadow-sm text-xs font-black text-slate-500 hover:text-slate-900 cursor-pointer transition-all"
+        className="px-2 py-2 bg-white/95 hover:bg-slate-50 border border-r-0 border-slate-300 rounded-l-md shadow-sm text-[11px] font-bold text-slate-700 hover:text-slate-900 cursor-pointer transition-colors flex flex-col items-center gap-0.5"
       >
-        {open ? '>>' : '<<'}
+        <span>{open ? '>>' : '<<'}</span>
+        {liveTimeText && (
+          <span className="font-mono text-[10px] text-slate-600 tabular-nums">{liveTimeText}</span>
+        )}
       </button>
 
       {/* Expandable drawer */}
       {open && (
-        <div className="w-72 max-h-[85vh] overflow-y-auto bg-white border border-r-0 border-slate-200 rounded-l-2xl shadow-xl p-3.5 space-y-3">
+        <div className="w-72 max-h-[85vh] overflow-y-auto bg-white border border-r-0 border-slate-200 rounded-l-md shadow-lg p-3.5 space-y-3">
           <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <span className="text-xs font-black text-slate-900">Demo & Snapshot</span>
+            <div>
+              <span className="text-xs font-black text-slate-900 block">Demo & Snapshot</span>
+              {now && (
+                <span className="text-[10px] font-mono text-slate-500 tabular-nums">
+                  {liveDateText} · {liveTimeText}
+                </span>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setOpen(false)}

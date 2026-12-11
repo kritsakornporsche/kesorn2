@@ -178,7 +178,7 @@ export default function SignInContent() {
           </p>
         </div>
 
-        <div className="bg-card rounded-[2rem] sm:rounded-[2.5rem] p-6 sm:p-10 border border-border shadow-xl">
+        <div className="bg-card rounded-lg sm:rounded-lg p-6 sm:p-10 border border-border shadow-xl">
           {error && (
             <div className="mb-8 p-4 bg-destructive/10 border border-destructive/20 text-destructive rounded-2xl text-xs font-black text-center">
               {error}

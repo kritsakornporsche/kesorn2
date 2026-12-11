@@ -118,14 +118,14 @@ export default async function TenantDashboard() {
         {/* 1. GUEST PENDING BOOKING STATUS BANNER (เมื่อจองแล้วและรอเจ้าของหออนุมัติ) */}
         {/* ========================================================================= */}
         {pendingContract && (
-          <section className="relative overflow-hidden bg-white rounded-[2.5rem] border border-amber-200 p-8 sm:p-10 lg:p-12 shadow-xs space-y-8 animate-in fade-in slide-in-from-top-4 duration-700">
-            <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 border-b border-slate-200 pb-8">
+          <section className="relative overflow-hidden bg-white rounded-md border border-amber-200 p-6 sm:p-8 space-y-6">
+            <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-200 pb-6">
               <div className="space-y-2">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
                   <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
                   สถานะการจองห้องพัก
                 </div>
-                <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                   กำลังรอการตรวจสอบและอนุมัติสัญญา
                 </h1>
                 <p className="text-sm text-slate-600">
@@ -133,16 +133,16 @@ export default async function TenantDashboard() {
                 </p>
               </div>
 
-              <div className="px-5 py-3 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 text-xs font-bold flex items-center gap-2.5">
-                <span className="text-xl">⏳</span>
+              <div className="px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-md text-amber-800 text-xs font-bold flex items-center gap-2">
+                <span className="text-lg">⏳</span>
                 <span>รอเจ้าของหอพักอนุมัติ</span>
               </div>
             </div>
 
             {/* Stepper Progress */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center font-bold text-sm shrink-0">
+            <div className="border border-slate-200 rounded-md grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+              <div className="p-3.5 bg-emerald-50/50 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center font-bold text-sm shrink-0">
                   ✓
                 </div>
                 <div>
@@ -151,8 +151,8 @@ export default async function TenantDashboard() {
                 </div>
               </div>
 
-              <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center gap-3.5 shadow-xs">
-                <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 animate-pulse">
+              <div className="p-3.5 bg-amber-50/60 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-md bg-amber-500 text-white flex items-center justify-center font-bold text-sm shrink-0 animate-pulse">
                   2
                 </div>
                 <div>
@@ -161,8 +161,8 @@ export default async function TenantDashboard() {
                 </div>
               </div>
 
-              <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex items-center gap-3.5 opacity-60">
-                <div className="w-9 h-9 rounded-xl bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm shrink-0">
+              <div className="p-3.5 bg-slate-50/60 flex items-center gap-3 opacity-60">
+                <div className="w-8 h-8 rounded-md bg-slate-200 text-slate-600 flex items-center justify-center font-bold text-sm shrink-0">
                   3
                 </div>
                 <div>
@@ -172,8 +172,8 @@ export default async function TenantDashboard() {
               </div>
             </div>
 
-            {/* Booked Room Details Card */}
-            <div className="bg-slate-50 rounded-[2rem] border border-slate-200 p-6 sm:p-8 grid grid-cols-1 md:grid-cols-4 gap-6">
+            {/* Booked Room Details */}
+            <div className="border-t border-b border-slate-200 py-5 grid grid-cols-1 md:grid-cols-4 gap-6">
               <div className="space-y-1">
                 <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">หอพัก</span>
                 <p className="text-lg font-bold text-slate-900 truncate">{pendingContract.dorm_name || 'SmartDom Dormitory'}</p>
@@ -341,7 +341,7 @@ export default async function TenantDashboard() {
         {/* 3. NO BOOKING OR ROOM (เมื่อเป็น Guest ที่ยังไม่ได้จองห้องพักใดๆ) */}
         {/* ========================================================================= */}
         {!roomInfo && !pendingContract && (
-          <section className="bg-card rounded-[3rem] border border-border p-10 sm:p-14 text-center shadow-xl space-y-6">
+          <section className="bg-card rounded-lg border border-border p-10 sm:p-14 text-center shadow-xl space-y-6">
             <div className="w-20 h-20 rounded-full bg-primary/10 border border-primary/20 text-primary flex items-center justify-center text-4xl mx-auto">
               🏠
             </div>

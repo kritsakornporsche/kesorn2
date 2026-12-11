@@ -48,7 +48,7 @@ export default function ContractSimulator({ roomNumber, onClose }: SimulatorProp
   );
 
   return (
-    <div className="bg-card text-foreground rounded-[2.5rem] sm:rounded-[3rem] p-6 sm:p-8 lg:p-10 border border-border shadow-2xl space-y-6 max-h-[85vh] overflow-y-auto">
+    <div className="bg-card text-foreground rounded-lg sm:rounded-lg p-6 sm:p-8 lg:p-10 border border-border shadow-2xl space-y-6 max-h-[85vh] overflow-y-auto">
       <div className="flex justify-between items-start border-b border-border pb-4">
         <div className="space-y-1">
           <h2 className="text-2xl sm:text-3xl font-display font-black tracking-tight italic text-foreground">คำนวณค่าใช้จ่าย</h2>
@@ -72,7 +72,7 @@ export default function ContractSimulator({ roomNumber, onClose }: SimulatorProp
         <p className="text-sm text-muted-foreground">กำลังโหลด...</p>
       ) : (
         <div className="grid lg:grid-cols-2 gap-6">
-          <div className="bg-white text-slate-900 rounded-[2rem] p-6 border border-slate-200 space-y-4">
+          <div className="bg-white text-slate-900 rounded-lg p-6 border border-slate-200 space-y-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">ชำระตอนจอง</p>
               <p className="text-3xl font-display font-black tracking-tight">฿{formatBaht(costs.bookingFee)}</p>
@@ -85,7 +85,7 @@ export default function ContractSimulator({ roomNumber, onClose }: SimulatorProp
             </div>
           </div>
 
-          <div className="bg-white text-slate-900 rounded-[2rem] p-6 border border-slate-200 space-y-4">
+          <div className="bg-white text-slate-900 rounded-lg p-6 border border-slate-200 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">ค่าใช้จ่ายรายเดือนโดยประมาณ</p>
               <select

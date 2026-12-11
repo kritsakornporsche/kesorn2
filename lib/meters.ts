@@ -83,11 +83,16 @@ function meterNumber(value: unknown): number | null {
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** Billing cycle (YYYY-MM) a reading taken at `now` belongs to: 25th–end of month → that month; 1st–24th → previous month. */
+/** Billing cycle (YYYY-MM) a reading taken at `now` belongs to by default: 25th–end of month → that month; 1st–24th → previous month. */
 export function cycleFor(now: Date): string {
   const [y, m, d] = bangkokDate(now).split('-').map(Number);
   if (d >= 25) return `${y}-${pad2(m)}`;
   return m === 1 ? `${y - 1}-12` : `${y}-${pad2(m - 1)}`;
+}
+
+/** Latest billing cycle allowed to be recorded/issued at `now` (current calendar month in Asia/Bangkok, allowing early readings before the 25th). */
+export function maxAllowedCycle(now: Date): string {
+  return bangkokDate(now).slice(0, 7);
 }
 
 /** Default maximum of a meter that rolled over: 10^(digits of the previous reading) − 1 (9,870 → 9,999). */
@@ -106,6 +111,7 @@ export type MeterEvent = 'normal' | 'rollover' | 'replaced';
 
 export interface ReadingInput {
   current: unknown;
+  cycle?: unknown;
   event?: MeterEvent;
   rolloverAt?: unknown;
   oldMeterFinal?: unknown;
@@ -157,7 +163,7 @@ const tagged = (client: Client) => (strings: TemplateStringsArray, ...values: an
 async function latestReading(client: Client, roomId: number, beforeId?: number) {
   const rows = (await client.query(
     `SELECT id, current_reading FROM meter_readings
-     WHERE room_id = ? AND type IN ('Electricity', 'Electric') AND current_reading IS NOT NULL ${beforeId ? 'AND id < ?' : ''}
+     WHERE room_id = ? AND type IN ('Electricity', 'Electric', 'electric') AND current_reading IS NOT NULL ${beforeId ? 'AND id < ?' : ''}
      ORDER BY id DESC LIMIT 1 FOR UPDATE`,
     beforeId ? [roomId, beforeId] : [roomId]
   )).rows;
@@ -210,15 +216,20 @@ export async function recordReading(roomId: number, input: ReadingInput, by: Act
       const room = (await client.query('SELECT id, room_number, COALESCE(dorm_id, 1) AS dorm_id FROM rooms WHERE id = ? FOR UPDATE', [roomId])).rows[0];
       if (!room) refuse('not_found');
       const contract = (await client.query(
-        "SELECT id, tenant_id, start_meter_reading FROM contracts WHERE room_id = ? AND status = 'Active' ORDER BY id DESC LIMIT 1 FOR UPDATE",
+        "SELECT id, tenant_id, start_meter_reading FROM contracts WHERE room_id = ? AND status IN ('Active', 'MoveOutPending') ORDER BY id DESC LIMIT 1 FOR UPDATE",
         [roomId]
       )).rows[0];
       if (!contract) refuse('no_contract');
 
-      const cycle = cycleFor(now);
+      const rawCycle = input.cycle !== undefined && input.cycle !== null ? String(input.cycle).trim() : '';
+      const cycle = rawCycle || cycleFor(now);
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cycle) || cycle > maxAllowedCycle(now)) {
+        refuse('bad_cycle', `${MESSAGES.bad_cycle} (จดได้ถึงรอบ ${maxAllowedCycle(now)})`);
+      }
+
       const existing = (await client.query(
-        "SELECT id, photo_file FROM meter_readings WHERE room_id = ? AND type = ? AND kind = 'cycle' AND billing_cycle = ? FOR UPDATE",
-        [roomId, ELECTRICITY, cycle]
+        "SELECT id, photo_file FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric', 'electric') AND kind = 'cycle' AND billing_cycle = ? ORDER BY id DESC LIMIT 1 FOR UPDATE",
+        [roomId, cycle]
       )).rows[0] || null;
       const bill = await monthlyBillOfRoom(client, room.room_number, cycle);
       if (bill && String(bill.status).toLowerCase() !== 'draft') refuse('bill_sent', `${MESSAGES.bill_sent} (บิล #${bill.id} รอบ ${cycle})`);
@@ -226,7 +237,7 @@ export async function recordReading(roomId: number, input: ReadingInput, by: Act
       let previous: number | null;
       if (existing) {
         const later = (await client.query(
-          "SELECT id FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric') AND id > ? LIMIT 1 FOR UPDATE",
+          "SELECT id FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric', 'electric') AND id > ? LIMIT 1 FOR UPDATE",
           [roomId, existing.id]
         )).rows[0];
         if (later) refuse('later_reading');
@@ -250,10 +261,10 @@ export async function recordReading(roomId: number, input: ReadingInput, by: Act
       if (existing) {
         readingId = Number(existing.id);
         await client.query(
-          `UPDATE meter_readings SET previous_reading = ?, current_reading = ?, units_used = ?, event = ?, rollover_at = ?, old_meter_final = ?,
+          `UPDATE meter_readings SET type = ?, previous_reading = ?, current_reading = ?, units_used = ?, event = ?, rollover_at = ?, old_meter_final = ?,
              new_meter_start = ?, event_note = ?, large_confirmed = ?, recorded_by = ?, recorded_at = ?, confirmed_by = ?, confirmed_at = ?
            WHERE id = ?`,
-          [...values, readingId]
+          [ELECTRICITY, ...values, readingId]
         );
       } else {
         readingId = Number((await client.query(
@@ -291,8 +302,8 @@ export type IssueSkip = 'no_contract' | 'not_recorded' | 'exists' | 'final_bill'
  */
 export async function issueMonthlyBill(roomNumber: string, cycle: string, by: Actor, now: Date, title?: string | null) {
   if (!isStaff(by)) return { ok: false, reason: 'forbidden', message: MESSAGES.forbidden } as MeterResult<never>;
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cycle) || cycle > cycleFor(now)) {
-    return { ok: false, reason: 'bad_cycle', message: `${MESSAGES.bad_cycle} (ออกได้ถึงรอบ ${cycleFor(now)})` } as MeterResult<never>;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cycle) || cycle > maxAllowedCycle(now)) {
+    return { ok: false, reason: 'bad_cycle', message: `${MESSAGES.bad_cycle} (ออกได้ถึงรอบ ${maxAllowedCycle(now)})` } as MeterResult<never>;
   }
   return run(async (client) => {
     const room = (await client.query('SELECT id, room_number, COALESCE(dorm_id, 1) AS dorm_id FROM rooms WHERE room_number = ? LIMIT 1', [roomNumber])).rows[0];
@@ -302,12 +313,12 @@ export async function issueMonthlyBill(roomNumber: string, cycle: string, by: Ac
 
     // The contract row lock makes two issuers of the same tenant and cycle wait for each other
     const contract = (await client.query(
-      "SELECT id, tenant_id FROM contracts WHERE room_id = ? AND status = 'Active' ORDER BY id DESC LIMIT 1 FOR UPDATE",
+      "SELECT id, tenant_id FROM contracts WHERE room_id = ? AND status IN ('Active', 'MoveOutPending') ORDER BY id DESC LIMIT 1 FOR UPDATE",
       [room.id]
     )).rows[0];
     if (!contract || !contract.tenant_id) return skip('no_contract', 'ไม่มีสัญญาเช่าที่ใช้งานอยู่');
     const reading = (await client.query(
-      "SELECT id FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric') AND kind = 'cycle' AND billing_cycle = ? LIMIT 1",
+      "SELECT id FROM meter_readings WHERE room_id = ? AND type IN ('Electricity', 'Electric', 'electric') AND kind = 'cycle' AND billing_cycle = ? LIMIT 1",
       [room.id, cycle]
     )).rows[0];
     if (!reading) return skip('not_recorded', `ยังไม่ได้จดมิเตอร์รอบ ${cycle}`);
@@ -348,12 +359,12 @@ export async function issueMonthlyBill(roomNumber: string, cycle: string, by: Ac
 export async function issueMonthlyBills(cycle: string | null | undefined, by: Actor, now: Date) {
   if (!isStaff(by)) return { ok: false, reason: 'forbidden', message: MESSAGES.forbidden } as MeterResult<never>;
   const target = cycle || cycleFor(now);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(target) || target > cycleFor(now)) {
-    return { ok: false, reason: 'bad_cycle', message: `${MESSAGES.bad_cycle} (ออกได้ถึงรอบ ${cycleFor(now)})` } as MeterResult<never>;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(target) || target > maxAllowedCycle(now)) {
+    return { ok: false, reason: 'bad_cycle', message: `${MESSAGES.bad_cycle} (ออกได้ถึงรอบ ${maxAllowedCycle(now)})` } as MeterResult<never>;
   }
   const sql = getDb();
   const rooms = await sql`
-    SELECT DISTINCT r.room_number FROM rooms r JOIN contracts c ON c.room_id = r.id AND c.status = 'Active'
+    SELECT DISTINCT r.room_number FROM rooms r JOIN contracts c ON c.room_id = r.id AND c.status IN ('Active', 'MoveOutPending')
     ORDER BY r.room_number
   `;
   const results = [];

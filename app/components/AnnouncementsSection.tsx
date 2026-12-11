@@ -54,7 +54,7 @@ export default function AnnouncementsSection() {
 
   return (
     <>
-      <div className="bg-white rounded-[32px] p-6 border border-border shadow-sm">
+      <div className="bg-white rounded-lg p-6 border border-border shadow-sm">
         <div className="flex items-center justify-between mb-6">
           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
             <span className="text-lg">📢</span> ประกาศและข่าวสารลำสุด
@@ -87,7 +87,7 @@ export default function AnnouncementsSection() {
       {/* Detail Modal */}
       {selectedNews && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-           <div className="bg-white rounded-[2.5rem] w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-300">
+           <div className="bg-white rounded-lg w-full max-w-lg overflow-hidden shadow-2xl animate-in zoom-in-95 duration-300">
               <div className="p-10">
                  <div className="flex justify-between items-start mb-8">
                     <div className="w-14 h-14 rounded-2xl bg-background border border-border flex items-center justify-center text-2xl">

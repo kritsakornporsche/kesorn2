@@ -14,39 +14,60 @@ import {
   type AutoBillingPipelineResult,
 } from '@/lib/features/iot-smart-meter';
 
-// In-memory state for 20-Room Hybrid Smart Meter Fleet & ESP32 Command Queue
-let smartMeterFleet: SmartMeterRoomNode[] = createInitialSmartMeterFleet();
-let commandQueue: Esp32CommandItem[] = [
-  {
-    id: 'CMD-INIT-101',
-    roomNumber: '101',
-    deviceId: 'ESP32-PZEM-101',
-    command: 'FORCE_READ_NOW',
-    status: 'EXECUTED',
-    createdAt: new Date(Date.now() - 180000).toISOString(),
-    deliveredAt: new Date(Date.now() - 177000).toISOString(),
-    note: 'ซิงก์ค่าเริ่มต้นจากโหนด ESP32 ห้อง 101 สำเร็จ',
-  },
-];
+// Persistent global state across HMR reloads for continuous simulated IoT fleet
+interface IotGlobalState {
+  fleet: SmartMeterRoomNode[];
+  commandQueue: Esp32CommandItem[];
+  telemetryLogs: Esp32TelemetryLog[];
+  lastSimTickAt: number;
+  dbSyncedAt: number;
+  simTimer?: ReturnType<typeof setInterval>;
+}
 
-let telemetryLogs: Esp32TelemetryLog[] = [
-  {
-    id: 'TEL-SEED-101',
-    timestamp: new Date(Date.now() - 15000).toISOString(),
-    roomNumber: '101',
-    deviceId: 'ESP32-PZEM-101',
-    source: 'ESP32_HARDWARE',
-    voltage: 228.6,
-    current: 6.32,
-    powerWatt: 1380,
-    energyKwh: 1568.9,
-    powerFactor: 0.95,
-    frequencyHz: 50.0,
-    relayState: 'ON',
-    wifiRssi: -54,
-    ipAddress: '192.168.1.101',
-  },
-];
+const g = globalThis as unknown as { __smartdomIotState?: IotGlobalState };
+
+if (!g.__smartdomIotState) {
+  g.__smartdomIotState = {
+    fleet: createInitialSmartMeterFleet(),
+    commandQueue: [
+      {
+        id: 'CMD-INIT-101',
+        roomNumber: '101',
+        deviceId: 'ESP32-PZEM-101',
+        command: 'FORCE_READ_NOW',
+        status: 'EXECUTED',
+        createdAt: new Date(Date.now() - 180000).toISOString(),
+        deliveredAt: new Date(Date.now() - 177000).toISOString(),
+        note: 'ซิงก์ค่าเริ่มต้นจากโหนด ESP32 ห้อง 101 สำเร็จ',
+      },
+    ],
+    telemetryLogs: [
+      {
+        id: 'TEL-SEED-101',
+        timestamp: new Date(Date.now() - 15000).toISOString(),
+        roomNumber: '101',
+        deviceId: 'ESP32-PZEM-101',
+        source: 'ESP32_HARDWARE',
+        voltage: 228.6,
+        current: 6.32,
+        powerWatt: 1380,
+        energyKwh: 1568.9,
+        powerFactor: 0.95,
+        frequencyHz: 50.0,
+        relayState: 'ON',
+        wifiRssi: -54,
+        ipAddress: '192.168.1.101',
+      },
+    ],
+    lastSimTickAt: 0,
+    dbSyncedAt: 0,
+  };
+}
+
+const iotState = g.__smartdomIotState;
+let smartMeterFleet: SmartMeterRoomNode[] = iotState.fleet;
+let commandQueue: Esp32CommandItem[] = iotState.commandQueue;
+let telemetryLogs: Esp32TelemetryLog[] = iotState.telemetryLogs;
 
 let latestPipelineResult: AutoBillingPipelineResult | null = null;
 let room101HardwareBaseKwh = 367.50;
@@ -77,20 +98,18 @@ function buildFleetSummary(rooms: SmartMeterRoomNode[]) {
   };
 }
 
-let lastSimTickAt = 0;
-
-function evaluateFleetLiveness(rooms: SmartMeterRoomNode[]): SmartMeterRoomNode[] {
+function evaluateFleetLiveness(rooms: SmartMeterRoomNode[], forceTick = false): SmartMeterRoomNode[] {
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
-  const shouldTick = now - lastSimTickAt >= 2500;
-  if (shouldTick) lastSimTickAt = now;
+  const shouldTick = forceTick || now - iotState.lastSimTickAt >= 2500;
+  if (shouldTick) iotState.lastSimTickAt = now;
 
   return rooms.map((r, idx) => {
     const isOn = r.relayState !== 'OFF';
     const isOccupied = r.occupancyStatus === 'OCCUPIED';
 
     // Gentle realistic live simulation for every room
-    const baseWatt = !isOn ? 0 : isOccupied ? Math.max(120, r.activePowerWatt || 350 + (idx % 5) * 180) : 6;
+    const baseWatt = !isOn ? 0 : isOccupied ? Math.max(180, r.activePowerWatt || 350 + (idx % 5) * 180) : 6;
     const jitter = shouldTick && isOn ? Math.round((Math.random() - 0.48) * (isOccupied ? 45 : 4)) : 0;
     const nextWatt = Math.max(0, baseWatt + jitter);
     const nextVoltage = isOn ? Number((227 + (Math.random() - 0.5) * 3).toFixed(1)) : 0;
@@ -139,42 +158,101 @@ function evaluateFleetLiveness(rooms: SmartMeterRoomNode[]): SmartMeterRoomNode[
   });
 }
 
+function tickSimulation() {
+  smartMeterFleet = evaluateFleetLiveness(smartMeterFleet, true);
+  iotState.fleet = smartMeterFleet;
+  if (telemetryLogs.length > 600) {
+    telemetryLogs = telemetryLogs.slice(0, 600);
+    iotState.telemetryLogs = telemetryLogs;
+  }
+}
+
+if (!iotState.simTimer) {
+  // Seed an initial continuous tick immediately and keep running every 3s
+  tickSimulation();
+  iotState.simTimer = setInterval(tickSimulation, 3000);
+}
 
 async function syncDbRoomsToFleet(fleet: SmartMeterRoomNode[]) {
+  const now = Date.now();
+  if (now - iotState.dbSyncedAt < 30000) return;
+  iotState.dbSyncedAt = now;
+
   try {
     const sql = getDb();
-    const dbRooms = await sql`SELECT room_number, floor, price FROM rooms`;
+    const dbRooms = await sql`
+      SELECT r.id, r.room_number, r.floor, r.price, r.status, r.room_type,
+             c.start_meter_reading, t.name AS tenant_name,
+             (SELECT m.current_reading FROM meter_readings m
+              WHERE m.room_id = r.id AND m.type IN ('Electricity', 'Electric', 'electric') AND m.current_reading IS NOT NULL
+              ORDER BY m.id DESC LIMIT 1) AS latest_db_kwh
+      FROM rooms r
+      LEFT JOIN contracts c ON c.id = (
+        SELECT c2.id FROM contracts c2
+        WHERE c2.room_id = r.id AND c2.status IN ('Active', 'MoveOutPending')
+        ORDER BY c2.id DESC LIMIT 1
+      )
+      LEFT JOIN tenants t ON t.id = c.tenant_id
+    `;
+
     for (const dbr of dbRooms) {
-      const exists = fleet.some((r) => String(r.roomNumber).trim().toLowerCase() === String(dbr.room_number).trim().toLowerCase());
-      if (!exists) {
+      const roomNum = String(dbr.room_number).trim();
+      const st = String(dbr.status || '').toLowerCase();
+      const occ: SmartMeterRoomNode['occupancyStatus'] =
+        st === 'occupied' || st === 'booked' ? 'OCCUPIED' : st === 'maintenance' ? 'MAINTENANCE' : 'AVAILABLE';
+      const dbBaseKwh =
+        dbr.latest_db_kwh !== null && dbr.latest_db_kwh !== undefined
+          ? Number(dbr.latest_db_kwh)
+          : dbr.start_meter_reading !== null && dbr.start_meter_reading !== undefined
+          ? Number(dbr.start_meter_reading)
+          : null;
+
+      const existing = fleet.find((r) => String(r.roomNumber).trim().toLowerCase() === roomNum.toLowerCase());
+      if (existing) {
+        existing.occupancyStatus = occ;
+        existing.tenantName = dbr.tenant_name ? String(dbr.tenant_name) : existing.tenantName;
+        existing.rentPrice = Number(dbr.price) || existing.rentPrice;
+        existing.nodeMode = 'SMART_SIMULATOR';
+        if (dbBaseKwh !== null && (existing.currentMeterKwh <= dbBaseKwh || existing.currentMeterKwh > dbBaseKwh + 185)) {
+          const simUnits = occ === 'OCCUPIED' ? 38 + (Number(dbr.id || 1) % 6) * 12 : 1.5;
+          existing.previousMonthKwh = Number(dbBaseKwh.toFixed(2));
+          existing.currentMeterKwh = Number((dbBaseKwh + simUnits).toFixed(2));
+          existing.monthlyUnitsKwh = Number(simUnits.toFixed(2));
+        }
+      } else {
+        const idx = fleet.length;
+        const initWatt = occ === 'OCCUPIED' ? 320 + (idx % 5) * 160 : 6;
+        const simUnits = occ === 'OCCUPIED' ? 38 + (idx % 6) * 12 : 1.5;
+        const prevKwh = dbBaseKwh !== null ? Number(dbBaseKwh.toFixed(2)) : Number((1000 + idx * 45).toFixed(2));
+        const initKwh = Number((prevKwh + simUnits).toFixed(2));
         fleet.push({
-          roomNumber: String(dbr.room_number),
+          roomNumber: roomNum,
           floor: (Number(dbr.floor) || 1) as 1 | 2,
-          roomType: 'ห้องแอร์',
-          occupancyStatus: 'AVAILABLE',
-          tenantName: null,
+          roomType: String(dbr.room_type || '').toLowerCase().includes('fan') ? 'ห้องพัดลม' : 'ห้องแอร์',
+          occupancyStatus: occ,
+          tenantName: dbr.tenant_name ? String(dbr.tenant_name) : null,
           rentPrice: Number(dbr.price) || 3000,
-          nodeMode: 'REAL_IOT_HYBRID',
-          deviceId: `ESP32-PZEM-${dbr.room_number}`,
-          loadProfile: 'STANDARD',
-          voltage: 228.6,
-          current: 0.85,
-          activePowerWatt: 194,
-          powerFactor: 0.96,
+          nodeMode: 'SMART_SIMULATOR',
+          deviceId: `ESP32-SIM-${roomNum}`,
+          loadProfile: occ === 'OCCUPIED' ? 'STANDARD' : 'VACANT',
+          voltage: 228.2,
+          current: Number((initWatt / (228.2 * 0.95)).toFixed(2)),
+          activePowerWatt: initWatt,
+          powerFactor: 0.95,
           frequencyHz: 50.0,
-          previousMonthKwh: 120.0,
-          currentMeterKwh: 125.40,
-          monthlyUnitsKwh: 5.4,
+          previousMonthKwh: prevKwh,
+          currentMeterKwh: initKwh,
+          monthlyUnitsKwh: Number((initKwh - prevKwh).toFixed(2)),
           waterPreviousM3: 10,
           waterCurrentM3: 12,
           waterUnitsUsed: 2,
           relayState: 'ON',
-          appliances: { acOn: false, waterHeaterOn: false, pcLoadOn: false, faultOverload: false },
+          appliances: { acOn: occ === 'OCCUPIED', waterHeaterOn: false, pcLoadOn: false, faultOverload: false },
           esp32Meta: {
-            macAddress: '24:6F:28:AA:FE:01',
-            ipAddress: '192.168.1.199',
-            wifiRssi: -55,
-            firmwareVersion: 'v2.7.0-PZEM004T',
+            macAddress: `24:6F:28:AA:00:${String(idx + 10).padStart(2, '0')}`,
+            ipAddress: `192.168.1.${100 + (idx % 120)}`,
+            wifiRssi: -52 - (idx % 12),
+            firmwareVersion: 'v2.7.0-SIM',
             samplingIntervalMs: 3000,
             isHardwareConnected: true,
             lastHardwarePacketAt: new Date().toISOString(),
@@ -220,16 +298,25 @@ export async function GET(req: NextRequest) {
 
   await syncDbRoomsToFleet(smartMeterFleet);
   smartMeterFleet = evaluateFleetLiveness(smartMeterFleet);
-  if (telemetryLogs.length > 100) {
-    telemetryLogs = telemetryLogs.slice(0, 100);
+  iotState.fleet = smartMeterFleet;
+  if (telemetryLogs.length > 600) {
+    telemetryLogs = telemetryLogs.slice(0, 600);
+    iotState.telemetryLogs = telemetryLogs;
   }
+
+  const logsRoom = searchParams.get('logsRoom');
+  const returnedLogs = logsRoom
+    ? telemetryLogs
+        .filter((l) => String(l.roomNumber).toUpperCase() === logsRoom.trim().toUpperCase())
+        .slice(0, 40)
+    : telemetryLogs.slice(0, 60);
 
   return NextResponse.json({
     success: true,
     summary: buildFleetSummary(smartMeterFleet),
     rooms: smartMeterFleet,
     commandQueue: commandQueue.slice(0, 20),
-    telemetryLogs: telemetryLogs.slice(0, 25),
+    telemetryLogs: returnedLogs,
     latestPipelineResult,
     iotApiKey: IOT_DEFAULT_API_KEY,
   });
@@ -685,6 +772,7 @@ export async function POST(req: NextRequest) {
     // 5. ONE-CLICK AUTO BILLING PIPELINE (20 ROOMS -> METERS -> BILLS + PUSH)
     // -------------------------------------------------------------------------
     if (action === 'run_auto_billing_pipeline' || action === 'execute_auto_billing') {
+      await syncDbRoomsToFleet(smartMeterFleet);
       const billingCycle = String(body.billingCycle || new Date().toISOString().slice(0, 7));
       const syncToDb = Boolean(body.syncToDb);
       const triggerPush = body.triggerPush !== false;

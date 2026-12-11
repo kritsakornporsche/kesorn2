@@ -27,7 +27,7 @@ export default function Navbar() {
     <>
       <nav 
         className={cn(
-          "fixed top-3 sm:top-5 left-3 sm:left-6 right-3 sm:right-6 z-50 mx-auto max-w-6xl h-18 px-4 sm:px-6 lg:px-8 rounded-[2.5rem] flex items-center justify-between transition-all duration-700",
+          "fixed top-3 sm:top-5 left-3 sm:left-6 right-3 sm:right-6 z-50 mx-auto max-w-6xl h-18 px-4 sm:px-6 lg:px-8 rounded-lg flex items-center justify-between transition-all duration-700",
           scrolled 
             ? "bg-card/80 backdrop-blur-2xl shadow-xl border border-border/50 py-2.5" 
             : "bg-card/50 backdrop-blur-xl border border-border/30 py-3.5"

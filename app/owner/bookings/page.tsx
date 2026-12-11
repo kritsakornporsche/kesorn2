@@ -548,7 +548,7 @@ export default function OwnerBookingsPage() {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col md:flex-row gap-3 justify-between items-stretch md:items-center bg-white p-2.5 rounded-md border border-slate-200">
         <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1 md:pb-0" role="tablist" aria-label="สถานะการจอง">
           {TABS.map((tab) => {
             const count = countOf(tab.key);
@@ -612,14 +612,14 @@ export default function OwnerBookingsPage() {
         </div>
       </div>
 
-      {/* Bookings List (Horizontal Row Cards) */}
-      <div className="space-y-4">
+      {/* Bookings List (Flat Divided Rows) */}
+      <div className="bg-white border border-slate-200 rounded-md divide-y divide-slate-200">
         {loading ? (
-          <div className="p-16 text-center text-slate-500 font-bold bg-white rounded-3xl border border-slate-200 shadow-xs animate-pulse">
+          <div className="p-12 text-center text-slate-500 font-bold animate-pulse">
             กำลังโหลดรายการจองห้องพัก...
           </div>
         ) : filteredBookings.length === 0 ? (
-          <div className="p-16 text-center text-slate-500 font-bold bg-white rounded-3xl border border-slate-200 shadow-xs space-y-2">
+          <div className="p-12 text-center text-slate-500 font-bold space-y-2">
             <span className="text-4xl block">📭</span>
             <p className="text-base text-slate-900 font-black">ไม่พบรายการจองในหมวดหมู่นี้</p>
             <p className="text-xs text-slate-500">เลือกขั้นอื่นหรือล้างคำค้นหา</p>
@@ -629,13 +629,13 @@ export default function OwnerBookingsPage() {
             const s = item.steps;
             const step = s?.phase === 'step' ? s.current : null;
             const paidStage = ['PendingContract', 'PendingOwnerSignature', 'PendingFirstBill'].includes(item.booking_status);
-            const btn = 'px-5 py-2.5 font-black text-xs rounded-xl shadow-xs transition-all hover:scale-105 active:scale-95 disabled:opacity-50 flex items-center gap-1.5';
-            const menuItem = 'w-full text-left px-3 py-2 rounded-lg text-xs font-bold text-slate-700 hover:bg-slate-100';
+            const btn = 'px-4 py-2 font-bold text-xs rounded-md transition-colors disabled:opacity-50 flex items-center gap-1.5';
+            const menuItem = 'w-full text-left px-3 py-2 rounded-sm text-xs font-bold text-slate-700 hover:bg-slate-100';
 
             return (
               <div
                 key={item.contract_id}
-                className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4 transition-all hover:border-slate-300"
+                className="p-4 sm:p-5 space-y-3 transition-colors hover:bg-slate-50/60"
               >
                 {/* Card Top Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">

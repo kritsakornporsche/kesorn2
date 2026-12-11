@@ -563,7 +563,7 @@ export default function OwnerChatMessenger() {
       {/* 2. DESKTOP FLOATING MESSENGER (Visible on desktop screens only md:flex)   */}
       {/* ========================================================================= */}
       {isOpen && (
-        <div className="hidden md:flex w-[390px] h-[580px] fixed bottom-28 right-8 z-[60] bg-card text-foreground rounded-[2rem] shadow-2xl border border-border flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
+        <div className="hidden md:flex w-[390px] h-[580px] fixed bottom-28 right-8 z-[60] bg-card text-foreground rounded-lg shadow-2xl border border-border flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
           
           {/* Header */}
           <div className="p-5 bg-gradient-to-r from-purple-800 via-purple-700 to-indigo-800 text-white flex items-center justify-between shrink-0 shadow-md">
@@ -759,7 +759,7 @@ export default function OwnerChatMessenger() {
       <button
         onClick={() => setIsOpen(!isOpen)}
         aria-label="SmartDom Messenger"
-        className={`hidden md:flex fixed bottom-8 right-8 z-[60] w-16 h-16 rounded-[2rem] items-center justify-center transition-all shadow-2xl hover:scale-110 active:scale-95 ${
+        className={`hidden md:flex fixed bottom-8 right-8 z-[60] w-16 h-16 rounded-lg items-center justify-center transition-all shadow-2xl hover:scale-110 active:scale-95 ${
           isOpen 
             ? 'bg-gradient-to-br from-purple-700 to-indigo-700 text-white rotate-90 shadow-purple-700/30' 
             : 'bg-gradient-to-br from-purple-700 to-indigo-700 text-white shadow-purple-700/30'
