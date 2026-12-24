@@ -435,7 +435,7 @@ function DecideChargeModal({
 
     setBusy(true);
     const r = await postJson(`/api/owner/maintenance/${job.id}`, {
-      action: 'decide',
+      action: 'charge', // 31 b2: the API's action is 'charge' ('decide' was answered "ไม่รู้จักคำสั่งนี้")
       amount: chargeReason === 'wear_and_tear' ? 0 : num,
       reason: chargeReason || 'wear_and_tear',
       note: chargeNote,
