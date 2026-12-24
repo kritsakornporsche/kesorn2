@@ -43,6 +43,8 @@ const TEXT: Record<StatusKind, Record<string, string>> = {
     active: 'กำลังพักอยู่',
     inactive: 'ไม่ได้พักแล้ว',
     movedout: 'ย้ายออกแล้ว',
+    past: 'ย้ายออกแล้ว', // 31 e2: lib/moveOut closes a move-out with 'past'
+    pending: 'รอเข้าพัก', // 31 e2: lib/contracts creates a booking's tenant row as 'pending'
   },
   request: {
     pending: 'รอดำเนินการ',
