@@ -10,6 +10,7 @@ import { ratesForRoom } from '@/lib/billing';
 import TestRoomBadge from '@/components/TestRoomBadge';
 import { testRoomSuffix, testRoomsLast } from '@/lib/test-rooms';
 import { NUMBER_INPUT_PROPS } from '@/lib/number-input';
+import CyclePicker from '@/components/CyclePicker';
 import { roomTypeLabel } from '@/lib/room-types';
 
 interface RoomRecord {
@@ -435,22 +436,14 @@ export default function BillingRecordPage() {
 
         {/* Cycle Picker & Global Auto-Fill Button */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="flex items-center gap-2 bg-white border border-slate-300 rounded-md px-3 py-1.5 text-xs font-bold text-slate-700">
-            <span>รอบบิล:</span>
-            <input
-              type="month"
-              value={billingCycle}
-              max={maxCycle || undefined}
-              onChange={(e) => {
-                const next = e.target.value;
-                if (next) {
-                  setBillingCycle(next);
-                  fetchRooms(next);
-                }
-              }}
-              className="bg-transparent font-mono text-slate-900 focus:outline-none cursor-pointer"
-            />
-          </label>
+          <CyclePicker
+            value={billingCycle}
+            max={maxCycle}
+            onChange={(next) => {
+              setBillingCycle(next);
+              fetchRooms(next);
+            }}
+          />
           <button
             onClick={handleAutoFillAllIot}
             disabled={syncingAllIot}

@@ -9,6 +9,7 @@ import { useRates } from '@/lib/use-rates';
 import { useConfirm } from '@/components/ConfirmModalProvider';
 import TestRoomBadge from '@/components/TestRoomBadge';
 import OverdueNotifyModal from '@/components/OverdueNotifyModal';
+import CyclePicker from '@/components/CyclePicker';
 import { NUMBER_INPUT_PROPS } from '@/lib/number-input';
 
 interface BillPayment {
@@ -103,12 +104,16 @@ export default function OwnerMonthlyBillingPage() {
     setTimeout(() => setToast(null), 4500);
   };
 
-  const fetchBillingData = async () => {
+  // 31 f7: the cycle shown (empty = the server's current cycle); same picker as the meter-record page
+  const [pickedCycle, setPickedCycle] = useState('');
+  const [maxCycle, setMaxCycle] = useState('');
+
+  const fetchBillingData = async (cycleParam: string = pickedCycle) => {
     try {
       setLoading(true);
       const [billsRes, metersRes, disputeRes] = await Promise.all([
         fetch('/api/owner/billing'),
-        fetch('/api/owner/meters/summary'),
+        fetch(`/api/owner/meters/summary${cycleParam ? `?cycle=${encodeURIComponent(cycleParam)}` : ''}`),
         fetch('/api/owner/billing/dispute')
       ]);
 
@@ -132,6 +137,7 @@ export default function OwnerMonthlyBillingPage() {
 
         const cycle: string = metersData.cycle;
         setCurrentCycle(cycle);
+        if (metersData.maxCycle) setMaxCycle(metersData.maxCycle);
 
         const activeRooms = (metersData.data || []).filter((m: any) => m.needs_reading);
         setRoomsWithContractCount(activeRooms.length);
@@ -496,6 +502,14 @@ export default function OwnerMonthlyBillingPage() {
 
         {/* Primary Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5">
+          <CyclePicker
+            value={currentCycle}
+            max={maxCycle}
+            onChange={(next) => {
+              setPickedCycle(next);
+              fetchBillingData(next);
+            }}
+          />
           <Link
             href="/owner/billing/record"
             className="px-5 py-3 bg-amber-500 hover:bg-amber-600 text-white font-black text-xs sm:text-sm rounded-2xl shadow-xs transition-all hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer"
@@ -510,7 +524,7 @@ export default function OwnerMonthlyBillingPage() {
           </Link>
 
           <button
-            onClick={fetchBillingData}
+            onClick={() => fetchBillingData()}
             className="px-4 py-3 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-2xl border border-slate-200 shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
           >
             <span>🔄</span>
