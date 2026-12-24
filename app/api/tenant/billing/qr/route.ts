@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { getDormPromptPay, getRates } from '@/lib/billing';
 import { getPaymentSummaries, outstandingFor } from '@/lib/payments';
-import { auth } from '@/auth';
+import { getCurrentUser } from '@/lib/authz';
 import generatePayload from 'promptpay-qr';
 import qrcode from 'qrcode';
 
 export async function GET(req: Request) {
   try {
-    const session = await auth();
+    const user = await getCurrentUser();
+    if (!user) return NextResponse.json({ success: false, message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
     const { searchParams } = new URL(req.url);
     const billId = searchParams.get('billId');
     // The amount is what is still owed on the bill (server); an amount sent by the page is ignored
@@ -24,12 +25,20 @@ export async function GET(req: Request) {
     {
       // 1. Find the bill
       const billRes = await sql`
-        SELECT b.*, t.email as tenant_email, t.dorm_id as tenant_dorm_id
+        SELECT b.*, t.email as tenant_email, t.user_id as tenant_user_id, t.dorm_id as tenant_dorm_id
         FROM bills b
         LEFT JOIN tenants t ON b.tenant_id = t.id
         WHERE b.id = ${billId}
         LIMIT 1
       `;
+      // SEC-06: only the bill's own tenant (a tenant record of this account, by user id or e-mail) or owner/manager
+      const isStaff = user.role === 'owner' || user.role === 'manager';
+      const own = billRes.length > 0 && (
+        (billRes[0].tenant_user_id && Number(billRes[0].tenant_user_id) === user.id)
+        || (billRes[0].tenant_email && String(billRes[0].tenant_email).toLowerCase() === String(user.email || '').toLowerCase()));
+      if (billRes.length > 0 && !isStaff && !own) {
+        return NextResponse.json({ success: false, message: 'ไม่มีสิทธิ์ดูบิลนี้' }, { status: 403 });
+      }
 
       // Drafts have not been sent to the tenant yet
       if (billRes.length === 0 || String(billRes[0].status || '').toLowerCase() === 'draft') {
