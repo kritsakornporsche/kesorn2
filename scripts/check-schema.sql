@@ -1,10 +1,10 @@
 -- check-schema.sql — read-only check before deploying / running migrations (only SELECTs; nothing is written).
 -- Lists every table / column the app code uses that the database it runs on does not have. Prints one row "ครบ" when
 -- nothing is missing. The list is the columns that migrations 001–023 do not add (the base schema came from setup
--- scripts removed in c1f5251; see docs/review/schema-gaps-29d.md on the dev machine) plus the columns of 023 and 024.
+-- scripts removed in c1f5251; see docs/review/schema-gaps-29d.md on the dev machine) plus the columns of 023, 024 and 025.
 -- A table row with column NULL checks that the table exists.
 -- Run: mysql -u <user> -p <db> < scripts/check-schema.sql
--- Items: 104
+-- Items: 105
 
 WITH expected (tbl, col) AS (
             SELECT 'announcements', 'category'
@@ -111,6 +111,7 @@ WITH expected (tbl, col) AS (
   UNION ALL SELECT 'users', 'parent_phone'
   UNION ALL SELECT 'users', 'party_data'
   UNION ALL SELECT 'rooms', 'amenities'
+  UNION ALL SELECT 'rooms', 'booking_fee'
 ),
 missing AS (
   SELECT e.tbl, e.col
