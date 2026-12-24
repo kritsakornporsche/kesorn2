@@ -263,6 +263,12 @@ export async function PUT(req: Request) {
       return forbidden();
     }
 
+    // 31 f5: only a request still waiting can be approved or rejected (an approved / rejected one is closed)
+    const closedText = (st: string) => (st === 'Approved' ? 'อนุมัติ' : 'ปฏิเสธ');
+    if (corr.status !== 'Pending') {
+      return NextResponse.json({ success: false, message: `คำขอแก้ไขนี้ถูก${closedText(corr.status)}ไปแล้ว ดำเนินการซ้ำไม่ได้` }, { status: 409 });
+    }
+
     // Rule:
     // If requested_by === 'owner': Tenant must approve/reject. Staff cannot approve their own correction.
     // If requested_by === 'tenant': Owner/Keeper must approve/reject.
@@ -283,6 +289,19 @@ export async function PUT(req: Request) {
     if (action === 'approve' && !(Number(corr.new_electric_reading) >= 0 && Number(corr.new_total_amount) >= 0)) {
       // commit 24b: a request saved before the check above cannot lower the bill below zero units
       return NextResponse.json({ success: false, message: 'คำขอนี้มีเลขมิเตอร์ติดลบ อนุมัติไม่ได้ กรุณาปฏิเสธแล้วส่งใหม่' }, { status: 400 });
+    }
+
+    if (action !== 'approve' && action !== 'reject') {
+      return NextResponse.json({ success: false, message: 'ไม่รู้จักคำสั่งนี้' }, { status: 400 });
+    }
+    // Claim the request first, so two reviewers at once cannot both apply it
+    const claim = await sql`
+      UPDATE bill_corrections SET status = ${action === 'approve' ? 'Approved' : 'Rejected'}, reviewed_at = NOW()
+      WHERE id = ${correctionId} AND status = 'Pending'
+    `;
+    if (Number((claim as { affectedRows?: number })?.affectedRows ?? 1) === 0) {
+      const now = (await sql`SELECT status FROM bill_corrections WHERE id = ${correctionId} LIMIT 1`)[0];
+      return NextResponse.json({ success: false, message: `คำขอแก้ไขนี้ถูก${closedText(String(now?.status))}ไปแล้ว ดำเนินการซ้ำไม่ได้` }, { status: 409 });
     }
 
     if (action === 'approve') {
@@ -314,11 +333,6 @@ export async function PUT(req: Request) {
           AND kind = 'cycle'
       `;
 
-      await sql`
-        UPDATE bill_corrections
-        SET status = 'Approved', reviewed_at = NOW()
-        WHERE id = ${correctionId}
-      `;
 
       return NextResponse.json({
         success: true,
@@ -332,11 +346,6 @@ export async function PUT(req: Request) {
         WHERE id = ${corr.bill_id}
       `;
 
-      await sql`
-        UPDATE bill_corrections
-        SET status = 'Rejected', reviewed_at = NOW()
-        WHERE id = ${correctionId}
-      `;
 
       return NextResponse.json({
         success: true,
