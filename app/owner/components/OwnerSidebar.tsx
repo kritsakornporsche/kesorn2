@@ -30,6 +30,7 @@ const navSections = [
     items: [
       { href: '/owner/accounting', label: 'บัญชีรายรับ-จ่าย', icon: '📈' },
       { href: '/owner/reports', label: 'รายงานหอพัก', icon: '📊' },
+      { href: '/owner/risk', label: 'วิเคราะห์ความเสี่ยง', icon: '🛡️' },
     ],
   },
   {

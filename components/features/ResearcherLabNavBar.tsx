@@ -6,14 +6,10 @@ import { usePathname } from 'next/navigation';
 
 export const LAB_FUNCTION_BUTTONS = [
   { id: -1, label: 'หน้าหลัก', href: '/', icon: '🏠' },
-  { id: 0, label: 'แดชบอร์ด', href: '/researcher', icon: '📊' },
-  { id: 7, label: 'เทสเคส 20 ห้อง', href: '/researcher/lab/test-cases', icon: '🧪' },
-  { id: 3, label: 'Digital Twin', href: '/researcher/lab/digital-twin', icon: '🏢' },
-  { id: 4, label: 'Smart Meter', href: '/researcher/lab/iot-meter', icon: '⚡' },
-  { id: 2, label: 'Dynamic QR', href: '/researcher/lab/dynamic-qr', icon: '📲' },
+  // 31 c2: /researcher/lab/* were removed on main; /researcher is the Dynamic QR lab
+  { id: 0, label: 'Dynamic QR', href: '/researcher', icon: '📲' },
   { id: 8, label: 'จดมิเตอร์ Auto-Pull', href: '/owner/billing/record', icon: '🧾' },
   { id: 9, label: 'มิเตอร์หอพัก', href: '/owner/meters', icon: '📈' },
-  { id: 10, label: 'วิเคราะห์ความเสี่ยง', href: '/researcher/lab/risk', icon: '🛡️' },
 ];
 
 export const ResearcherLabNavBar: React.FC = () => {

@@ -114,7 +114,7 @@ export function DormDigitalTwinHeatmap() {
                 icon: '/favicon.ico',
                 badge: '/favicon.ico',
                 tag: `researcher-${params.roomNumber}-${Date.now()}`,
-                data: { url: params.url || `/researcher/lab/digital-twin?room=${params.roomNumber}` },
+                data: { url: params.url || '/researcher' },
               } as NotificationOptions);
             } else {
               new Notification(params.title, {
@@ -144,7 +144,7 @@ export function DormDigitalTwinHeatmap() {
             roomNumber: params.roomNumber,
             title: params.title,
             body: params.body,
-            url: params.url || `/researcher/lab/digital-twin?room=${params.roomNumber}`,
+            url: params.url || '/researcher',
           }),
         });
         const json = await res.json();

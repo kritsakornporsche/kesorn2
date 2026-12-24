@@ -250,13 +250,6 @@ export default function MetersOverviewPage() {
             <span>🔄</span>
             <span>{syncingIot ? 'กำลังซิงค์ค่า...' : 'ดึงค่า ESP32 ทันที'}</span>
           </button>
-          <Link
-            href="/researcher/lab/digital-twin"
-            className="px-4 py-3 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-bold text-xs sm:text-sm rounded-2xl transition-all flex items-center gap-2 shadow-xs"
-          >
-            <span>🏢</span>
-            <span>ผังความร้อน (Digital Twin)</span>
-          </Link>
         </div>
       </div>
 

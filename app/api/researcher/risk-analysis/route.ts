@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     if (action === 'trigger_simulation') {
       let title = '🚨 แจ้งเตือนความเสี่ยงระบบหอพักเกษร 2 (ทดสอบ)';
       let text = 'ตรวจพบเหตุการณ์ผิดปกติในระบบ';
-      let url = '/researcher/lab/risk';
+      let url = '/owner/risk'; // 31 c2: /researcher/lab/* pages were removed
       const room = roomNumber ? String(roomNumber) : '-';
 
       if (scenario === 'financial') {
@@ -51,11 +51,11 @@ export async function POST(req: Request) {
       } else if (scenario === 'phantom') {
         title = `⚡ [ห้อง ${room}] ความปลอดภัยไฟฟ้า (ทดสอบ)`;
         text = 'ทดสอบแจ้งเตือนการใช้ไฟขณะห้องว่าง';
-        url = '/researcher/lab/iot-meter';
+        url = '/owner/meters';
       } else if (scenario === 'overload') {
         title = `🔥 [ห้อง ${room}] โหลดไฟฟ้าเกิน (ทดสอบ)`;
         text = 'ทดสอบแจ้งเตือนโหลดเกินพิกัดและการตัดรีเลย์';
-        url = '/researcher/lab/digital-twin';
+        url = '/owner/meters';
       } else if (scenario === 'contract') {
         title = `📋 [ห้อง ${room}] สัญญาใกล้หมดอายุ (ทดสอบ)`;
         text = 'ทดสอบแจ้งเตือนสัญญาเช่าใกล้หมดอายุ';

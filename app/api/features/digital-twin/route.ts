@@ -485,7 +485,7 @@ function getPushLogs(): ResearcherPushLogItem[] {
         roomNumber: '205',
         title: '⚡ เตือนหน่วยไฟสูงผิดปกติ ห้อง 205 (315 kWh)',
         body: 'ชั้น 2 ห้อง 205 (นายศุภณัฐ) ใช้ไฟฟ้าพุ่งแตะ 315 kWh เกินเกณฑ์มาตรฐาน 250 kWh',
-        url: '/researcher/lab/digital-twin?room=205',
+        url: '/researcher',
         createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
       },
       {
@@ -494,7 +494,7 @@ function getPushLogs(): ResearcherPushLogItem[] {
         roomNumber: '104',
         title: '💳 แจ้งเตือนบิลค้างชำระ ห้อง 104 (฿6,190)',
         body: 'ชั้น 1 ห้อง 104 ค้างชำระเกินกำหนด 5 วัน กดเพื่อเปิด QR ชำระเงิน',
-        url: '/researcher/lab/dynamic-qr',
+        url: '/researcher',
         createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
       },
     ];
@@ -617,7 +617,7 @@ export async function POST(req: NextRequest) {
           body:
             body.pushBody ||
             `หน่วยไฟ ${room.electricKwh} kWh • สถานะบิล ${room.billingStatus}`,
-          url: body.pushUrl || `/researcher/lab/digital-twin?room=${room.roomNumber}`,
+          url: body.pushUrl || '/researcher',
           createdAt: new Date().toISOString(),
         };
         pushLogs.unshift(generatedPush);
@@ -690,7 +690,7 @@ export async function POST(req: NextRequest) {
             roleThai =
               u.sub_role === 'maid' ? 'Keeper (แม่บ้าน)' : 'Keeper (ช่างซ่อมบำรุง)';
           } else if (r === 'researcher') {
-            targetLink = '/researcher/lab/digital-twin';
+            targetLink = '/researcher';
             roleThai = 'Researcher (ผู้วิจัยระบบ)';
           } else if (r === 'platform_admin' || r === 'admin') {
             targetLink = '/platform';
@@ -725,7 +725,7 @@ export async function POST(req: NextRequest) {
         title: `🔔 จาก: ${senderLabel} ➔ ถึง: ทุกบทบาท (Owner, Tenant, Keeper, Researcher)`,
         body: rawMessage,
         senderLabel,
-        url: '/researcher/lab/digital-twin',
+        url: '/researcher',
       });
 
       const broadcastPush: ResearcherPushLogItem = {
@@ -734,7 +734,7 @@ export async function POST(req: NextRequest) {
         roomNumber: 'ALL',
         title: `🔔 จาก: ${senderLabel} ➔ ถึง: ทุกบทบาท (${notifiedCount} บัญชี • Push ${vapidPushResult.sentCount} เครื่อง)`,
         body: `${rawMessage} [ถึง: Owner, Tenant, Keeper, Researcher]`,
-        url: '/researcher/lab/digital-twin',
+        url: '/researcher',
         createdAt: new Date().toISOString(),
       };
       pushLogs.unshift(broadcastPush);
@@ -755,7 +755,7 @@ export async function POST(req: NextRequest) {
     if (action === 'log_push') {
       const pushTitle = body.title || '🔔 แจ้งเตือนจาก Researcher Digital Twin';
       const pushBody = body.body || 'ตรวจพบเหตุการณ์สำคัญในแผนผังอาคาร 2 มิติ';
-      const pushUrl = typeof body.url === 'string' && body.url.startsWith('/') ? body.url : '/researcher/lab/digital-twin';
+      const pushUrl = typeof body.url === 'string' && body.url.startsWith('/') ? body.url : '/researcher';
 
       // a simulated event: staff and researcher devices only (never tenants)
       const vapidPushResult = await sendWebPushToLab({
