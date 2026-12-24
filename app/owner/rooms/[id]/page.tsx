@@ -10,6 +10,7 @@ import { statusText } from '@/lib/status-text';
 import { roomTypeLabel } from '@/lib/room-types';
 import { thaiDate, ymdTh } from '@/lib/thai-date';
 import ThaiDatePicker from '@/components/ThaiDatePicker';
+import { NUMBER_INPUT_PROPS } from '@/lib/number-input';
 import TestRoomBadge from '@/components/TestRoomBadge';
 
 interface BillPayment {
@@ -878,7 +879,7 @@ export default function OwnerRoomDetailPage() {
                 <div className="space-y-1">
                   <label className="block font-semibold text-slate-700">ยอดบิลหลัก (บาท)</label>
                   <input
-                    type="number"
+                    type="number" {...NUMBER_INPUT_PROPS} /* 31 e8: no "-", "e", "+" */
                     step="0.01"
                     min="0"
                     value={editAmount}

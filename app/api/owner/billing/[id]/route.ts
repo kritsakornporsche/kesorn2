@@ -4,6 +4,9 @@ import { isStatus } from '@/lib/bill-status';
 import { getDb } from '@/lib/db';
 import { NextResponse } from 'next/server';
 
+/** 31 e8: the most a single bill may be edited to (same ceiling as a maintenance charge) */
+const MAX_BILL_AMOUNT = 1_000_000;
+
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session || !session.user) {
@@ -25,6 +28,16 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     if (!status && title === undefined && amount === undefined) {
       return NextResponse.json({ success: false, message: 'No fields to update' }, { status: 400 });
+    }
+
+    // 31 e8: the amount is checked on the server too — a number, not negative, whole satang, at most 1,000,000 baht
+    if (amount !== undefined) {
+      const n = typeof amount === 'number' ? amount : typeof amount === 'string' && amount.trim() !== '' ? Number(amount) : NaN;
+      const wholeSatang = Math.abs(n * 100 - Math.round(n * 100)) < 1e-6;
+      if (!Number.isFinite(n)) return NextResponse.json({ success: false, message: 'ยอดบิลต้องเป็นตัวเลข' }, { status: 400 });
+      if (n < 0) return NextResponse.json({ success: false, message: 'ยอดบิลห้ามติดลบ' }, { status: 400 });
+      if (n > MAX_BILL_AMOUNT) return NextResponse.json({ success: false, message: `ยอดบิลต้องไม่เกิน ${MAX_BILL_AMOUNT.toLocaleString('th-TH')} บาท` }, { status: 400 });
+      if (!wholeSatang) return NextResponse.json({ success: false, message: 'ยอดบิลมีทศนิยมได้ไม่เกิน 2 ตำแหน่ง' }, { status: 400 });
     }
 
     let normalizedStatus = status;

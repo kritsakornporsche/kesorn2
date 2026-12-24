@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { handleSignOut } from '@/lib/auth-client';
 import { toast } from 'sonner';
+import { NUMBER_INPUT_PROPS } from '@/lib/number-input';
 
 interface QrSession {
   sessionId: string;
@@ -159,7 +160,7 @@ export default function ResearcherPage() {
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-1.5">จำนวนเงิน (บาท)</label>
                 <input
-                  type="number"
+                  type="number" {...NUMBER_INPUT_PROPS} /* 31 e8: no "-", "e", "+" */
                   step="0.01"
                   min="0.01"
                   value={amount}
