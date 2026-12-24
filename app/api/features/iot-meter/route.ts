@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/authz';
-import { getPaymentInfo, getRates } from '@/lib/billing';
-import { cycleFor, issueMonthlyBill, recordReading } from '@/lib/meters';
+import { bangkokDate, getPaymentInfo, getRates } from '@/lib/billing';
+import { cycleFor, issueMonthlyBill, maxAllowedCycle, recordReading } from '@/lib/meters';
 import {
   createInitialSmartMeterFleet,
   computeInstantElectricalMetrics,
@@ -823,8 +823,14 @@ export async function POST(req: NextRequest) {
       if ('response' in g) return g.response;
       const actor = { id: g.user.id, role: g.user.role };
       const now = new Date();
-      // A reading is recorded in the cycle of today (lib/meters), so bills are for that cycle
-      const billingCycle = cycleFor(now);
+      // 31 f4: the cycle the owner picked on the meter / billing page, else the current cycle in Thai time (cycleFor)
+      const pickedCycle = typeof body.billingCycle === 'string' ? body.billingCycle.trim() : '';
+      if (pickedCycle && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(pickedCycle) || pickedCycle > maxAllowedCycle(now))) {
+        return NextResponse.json({ success: false, message: `รอบบิลไม่ถูกต้อง (เลือกได้ถึงรอบ ${maxAllowedCycle(now)})` }, { status: 400 });
+      }
+      const billingCycle = pickedCycle || cycleFor(now);
+      // A device reading counts for the cycle of its day, or as an early reading of its own calendar month
+      const readingFits = (at: string) => cycleFor(new Date(at)) === billingCycle || bangkokDate(new Date(at)).slice(0, 7) === billingCycle;
       const syncToDb = Boolean(body.syncToDb);
       const triggerPush = body.triggerPush !== false;
 
@@ -848,7 +854,7 @@ export async function POST(req: NextRequest) {
           const roomsToBill = Array.from(new Set([...pipelineResult.bills.map((b) => b.roomNumber), ...realEnergyByRoom.keys()]));
           for (const rawRoom of roomsToBill) {
             const real = realEnergyByRoom.get(rawRoom);
-            if (!real || cycleFor(new Date(real.at)) !== billingCycle) {
+            if (!real || !readingFits(real.at)) {
               dbSync.skipped.push({ roomNumber: rawRoom, reason: 'ไม่มีค่าจริงจาก ESP32 ในรอบนี้ — ไม่ออกบิล' });
               continue;
             }
@@ -871,11 +877,21 @@ export async function POST(req: NextRequest) {
               dbSync.skipped.push({ roomNumber: rawRoom, reason: `ห้อง ${target} ไม่มีสัญญาที่มีผล — ไม่ออกบิล` });
               continue;
             }
+            // 31 f4: a room already billed for this cycle is skipped with the reason (its reading is not touched)
+            const billed = await sql`
+              SELECT b.id, b.status FROM bills b JOIN contracts c ON c.tenant_id = b.tenant_id AND c.id = ${active[0].id}
+              WHERE b.billing_cycle = ${billingCycle} AND COALESCE(b.bill_type, 'monthly') = 'monthly' AND COALESCE(b.is_first_bill, 0) = 0
+                AND LOWER(b.status) NOT IN ('cancelled', 'canceled') LIMIT 1
+            `;
+            if (billed.length > 0) {
+              dbSync.skipped.push({ roomNumber: rawRoom, reason: `ห้อง ${target} มีบิลรอบ ${billingCycle} แล้ว (บิล #${billed[0].id} ${billed[0].status}) — ข้าม` });
+              continue;
+            }
             {
               const roomId = Number(roomRows[0].id);
               // 1. The ESP32 reading as this cycle's meter reading (same checks as the meter page; over 200 units
               //    needs a person to confirm it on the meter page)
-              const rec = await recordReading(roomId, { current: real.kwh, note: `ESP32 ${real.at}` }, actor, now);
+              const rec = await recordReading(roomId, { current: real.kwh, note: `ESP32 ${real.at}`, cycle: billingCycle }, actor, now);
               if (!rec.ok) {
                 dbSync.skipped.push({ roomNumber: rawRoom, reason: rec.message });
                 continue;

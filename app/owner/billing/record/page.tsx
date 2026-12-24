@@ -191,7 +191,9 @@ export default function BillingRecordPage() {
       });
       const data = await res.json();
       if (data.success) {
-        showToast('✓ ดึงค่าและบันทึกมิเตอร์จาก ESP32 ทุกห้องสำเร็จ พร้อมออกบิลแล้ว', 'success');
+        // 31 f4: bills issued / rooms skipped (with the cycle) as the server counted them
+        const skipped = (data.dbSync?.skipped || []) as { roomNumber: string; reason: string }[];
+        showToast(`✓ ${data.message}${skipped.length ? ` · ${skipped.slice(0, 3).map((x) => `${x.roomNumber}: ${x.reason}`).join(' · ')}` : ''}`, data.dbSync?.issued?.length ? 'success' : 'warning');
         setTimeout(() => {
           router.push('/owner/billing');
         }, 1200);
