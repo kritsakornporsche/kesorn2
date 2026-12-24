@@ -69,7 +69,7 @@ export default function KeeperJobs({ kind }: { kind: Kind }) {
 }
 
 function KeeperJobCard({ job, onDone }: { job: Job; onDone: () => void }) {
-  // Cleaning jobs propose the dorm's cleaning fee (settings page) by default; the keeper may clear it, the owner decides
+  // 31 f8: nothing is filled in for the keeper — a cleaning job shows the dorm's cleaning fee (settings page) only as a hint
   const { cleaningFee } = useRates();
   const [note, setNote] = useState('');
   const [photos, setPhotos] = useState<{ dataUrl: string; bytes: number }[]>([]);
@@ -124,17 +124,14 @@ function KeeperJobCard({ job, onDone }: { job: Job; onDone: () => void }) {
         </button>
       )}
       {job.state === 'InProgress' && !finishing && (
-        <button onClick={() => {
-          if (job.kind === 'cleaning' && charge === '' && cleaningFee > 0) { setCharge(String(cleaningFee)); setChargeNote('ค่าทำความสะอาด'); }
-          setFinishing(true);
-        }} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer">✓ ปิดงาน</button>
+        <button onClick={() => setFinishing(true)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer">✓ ปิดงาน</button>
       )}
       {job.state === 'InProgress' && finishing && (
         <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2">
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="บันทึกสิ่งที่ทำ" className={`${inputClass} w-full`} />
           <PhotoPicker value={photos} onChange={setPhotos} />
           <div className="flex flex-wrap gap-1.5">
-            <input type="number" {...NUMBER_INPUT_PROPS} min="0" step="0.01" value={charge} onChange={(e) => setCharge(e.target.value)} placeholder="เสนอค่าใช้จ่าย (ว่าง = ไม่มี)" className={`${inputClass} w-48`} />
+            <input type="number" {...NUMBER_INPUT_PROPS} min="0" step="0.01" value={charge} onChange={(e) => setCharge(e.target.value)} placeholder={job.kind === 'cleaning' && cleaningFee > 0 ? `เสนอค่าใช้จ่าย (ค่าทำความสะอาด ฿${cleaningFee})` : 'เสนอค่าใช้จ่าย (ว่าง = ไม่มี)'} className={`${inputClass} w-48`} />
             <input value={chargeNote} onChange={(e) => setChargeNote(e.target.value)} placeholder="เหตุผล เช่น ผู้เช่าทำแตก / ค่าอะไหล่" className={`${inputClass} flex-1 min-w-[200px]`} />
           </div>
           <p className="text-[11px] text-slate-500">ไม่เสนอค่าใช้จ่าย → งานเสร็จสิ้นทันที · เสนอค่าใช้จ่าย → รอเจ้าของหอตรวจสอบและตัดสินว่าจะเรียกเก็บผู้เช่าหรือไม่</p>
