@@ -378,6 +378,10 @@ export async function POST(req: NextRequest) {
       if (!isStaff(user)) {
         return NextResponse.json({ success: false, message: 'จำลองเงินเข้าได้เฉพาะเจ้าของหอ/ผู้จัดการ' }, { status: 403 });
       }
+      // 31 f6: same switch as the real notification path (ios_webhook): with auto-confirm off nothing is paid
+      if (autoPaymentOff()) {
+        return NextResponse.json({ success: false, matched: false, autoPaymentEnabled: false, session, message: AUTO_OFF_MESSAGE });
+      }
       if (session.status !== 'PENDING') {
         return NextResponse.json({ success: false, matched: false, session, message: 'QR นี้ไม่ได้รอชำระแล้ว' }, { status: 409 });
       }
