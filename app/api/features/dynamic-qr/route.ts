@@ -418,7 +418,7 @@ export async function POST(req: NextRequest) {
         matched: true,
         session,
         history: historyFor(user),
-        message: `✅ (จำลอง) ยืนยันยอดเงินเข้า ฿${session.expectedAmount.toFixed(2)} เข้าพร้อมเพย์ ${session.promptpayNumber} — อนุมัติบิลห้อง ${session.roomNumber}`,
+        message: `✅ (จำลอง) ยืนยันยอดเงินเข้า ฿${session.expectedAmount.toFixed(2)} เข้าพร้อมเพย์ของหอพัก — อนุมัติบิลห้อง ${session.roomNumber}`,
       });
     }
 

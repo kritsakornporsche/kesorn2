@@ -59,7 +59,7 @@ export const DynamicBillQrModal: React.FC<DynamicBillQrModalProps> = ({
       if (json.success) {
         setSession(json.session);
         setQrDataUrl(json.qrDataUrl);
-        setStatusMsg(`รอรับยอดโอน ฿${json.session.expectedAmount.toFixed(2)} เข้าพร้อมเพย์ ${json.session.promptpayNumber}...`);
+        setStatusMsg(`รอรับยอดโอน ฿${json.session.expectedAmount.toFixed(2)} เข้าพร้อมเพย์ของหอพัก...`);
       } else {
         setStatusMsg(json.message || 'สร้าง QR ไม่สำเร็จ');
       }
