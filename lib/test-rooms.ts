@@ -7,7 +7,8 @@
 //    contracts, rooms) are still shown, with a "ทดสอบ" badge
 // Every check goes through isTestRoom() here.
 
-export const TEST_ROOM_NUMBERS = ['T01', 'TC01'];
+// 31 f9: T02 and T03 are working test rooms set up like T01 (demo prices, hidden from public pages and owner figures)
+export const TEST_ROOM_NUMBERS = ['T01', 'T02', 'T03', 'TC01'];
 
 /** Whether a room number is a test room. */
 export function isTestRoom(roomNumber: string | null | undefined): boolean {
