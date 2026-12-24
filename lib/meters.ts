@@ -197,6 +197,17 @@ export async function repriceDraft(client: Client, billId: number, roomNumber: s
   return true;
 }
 
+/** The earliest cycle a reading of the room may be recorded in: the contract's start month, or (no contract) the
+ *  room's latest recorded cycle. null when there is nothing to go on. (31 e1) */
+async function earliestCycle(client: Client, roomId: number, contract: { start_date?: unknown } | null) {
+  if (contract?.start_date) return { cycle: bangkokDate(contract.start_date as Date | string).slice(0, 7), why: 'เดือนเริ่มสัญญา' };
+  const last = (await client.query(
+    "SELECT MAX(billing_cycle) AS c FROM meter_readings WHERE room_id = ? AND kind = 'cycle' AND billing_cycle REGEXP '^[0-9]{4}-[0-9]{2}$'",
+    [roomId]
+  )).rows[0]?.c;
+  return last ? { cycle: String(last), why: 'รอบล่าสุดที่บันทึกไว้' } : null;
+}
+
 /**
  * Record (or, before its bill is sent, correct) the monthly electricity reading of a room for the cycle of `now`.
  */
@@ -216,7 +227,7 @@ export async function recordReading(roomId: number, input: ReadingInput, by: Act
       const room = (await client.query('SELECT id, room_number, COALESCE(dorm_id, 1) AS dorm_id FROM rooms WHERE id = ? FOR UPDATE', [roomId])).rows[0];
       if (!room) refuse('not_found');
       const contract = (await client.query(
-        "SELECT id, tenant_id, start_meter_reading FROM contracts WHERE room_id = ? AND status IN ('Active', 'MoveOutPending') ORDER BY id DESC LIMIT 1 FOR UPDATE",
+        "SELECT id, tenant_id, start_meter_reading, start_date FROM contracts WHERE room_id = ? AND status IN ('Active', 'MoveOutPending') ORDER BY id DESC LIMIT 1 FOR UPDATE",
         [roomId]
       )).rows[0];
       if (!contract) refuse('no_contract');
@@ -225,6 +236,12 @@ export async function recordReading(roomId: number, input: ReadingInput, by: Act
       const cycle = rawCycle || cycleFor(now);
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cycle) || cycle > maxAllowedCycle(now)) {
         refuse('bad_cycle', `${MESSAGES.bad_cycle} (จดได้ถึงรอบ ${maxAllowedCycle(now)})`);
+      }
+      // 31 e1: a cycle the owner picks may not go back before the contract's first month (no contract: before the
+      // room's latest recorded cycle) — 48d5b8c only capped the upper end, so 2020-01 was accepted
+      if (rawCycle) {
+        const floor = await earliestCycle(client, roomId, contract);
+        if (floor && cycle < floor.cycle) refuse('bad_cycle', `${MESSAGES.bad_cycle}: รอบ ${cycle} อยู่ก่อน${floor.why} — จดได้ตั้งแต่รอบ ${floor.cycle}`);
       }
 
       const existing = (await client.query(
