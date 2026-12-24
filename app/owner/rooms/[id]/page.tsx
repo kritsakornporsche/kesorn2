@@ -8,7 +8,8 @@ import Image from 'next/image';
 import { formatBaht } from '@/lib/format';
 import { statusText } from '@/lib/status-text';
 import { roomTypeLabel } from '@/lib/room-types';
-import { thaiDate } from '@/lib/thai-date';
+import { thaiDate, ymdTh } from '@/lib/thai-date';
+import ThaiDatePicker from '@/components/ThaiDatePicker';
 import TestRoomBadge from '@/components/TestRoomBadge';
 
 interface BillPayment {
@@ -258,7 +259,7 @@ export default function OwnerRoomDetailPage() {
     setEditingBill(bill);
     setEditTitle(bill.title || `ค่าเช่าห้องและสาธารณูปโภค (${bill.billing_cycle || '-'})`);
     setEditAmount(String(bill.amount ?? 0));
-    setEditDueDate(bill.due_date ? String(bill.due_date).slice(0, 10) : '');
+    setEditDueDate(bill.due_date ? ymdTh(bill.due_date) : ''); // 31 e7: Bangkok calendar date (YYYY-MM-DD) for the picker
     setEditUnlockToUnpaid(String(bill.status).toLowerCase() === 'pendingcorrection');
   };
 
@@ -888,10 +889,11 @@ export default function OwnerRoomDetailPage() {
                 </div>
                 <div className="space-y-1">
                   <label className="block font-semibold text-slate-700">วันครบกำหนด</label>
-                  <input
-                    type="date"
+                  {/* 31 e7: Thai date picker (rule 28-9) */}
+                  <ThaiDatePicker
+                    aria-label="วันครบกำหนด"
                     value={editDueDate}
-                    onChange={(e) => setEditDueDate(e.target.value)}
+                    onChange={setEditDueDate}
                     className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-900 focus:outline-none focus:border-slate-900"
                   />
                 </div>

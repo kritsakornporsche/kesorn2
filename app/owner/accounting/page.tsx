@@ -483,17 +483,20 @@ export default function OwnerAccounting() {
               {/* Custom Date Range */}
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold text-muted-foreground whitespace-nowrap">กำหนดช่วง:</span>
-                <input
-                  type="date"
+                {/* 31 e7: Thai date picker (rule 28-9) instead of the browser's date box */}
+                <ThaiDatePicker
+                  aria-label="วันเริ่มต้น"
                   value={startDate}
-                  onChange={e => handleCustomDateChange(e.target.value, endDate)}
+                  max={endDate || undefined}
+                  onChange={(v) => handleCustomDateChange(v, endDate)}
                   className="bg-background border border-border rounded-xl px-2.5 py-1 text-xs text-foreground"
                 />
                 <span className="text-muted-foreground text-xs">–</span>
-                <input
-                  type="date"
+                <ThaiDatePicker
+                  aria-label="วันสิ้นสุด"
                   value={endDate}
-                  onChange={e => handleCustomDateChange(startDate, e.target.value)}
+                  min={startDate || undefined}
+                  onChange={(v) => handleCustomDateChange(startDate, v)}
                   className="bg-background border border-border rounded-xl px-2.5 py-1 text-xs text-foreground"
                 />
               </div>
