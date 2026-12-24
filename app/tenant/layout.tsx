@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
-import { auth } from '@/auth';
+import { getCurrentUser } from '@/lib/authz';
+import { roleHome } from '@/lib/role-home';
 import { getDb } from '@/lib/db';
 import { redirect } from 'next/navigation';
 
@@ -7,45 +8,35 @@ import TenantSidebar from './components/TenantSidebar';
 import TenantBottomNav from './components/TenantBottomNav';
 
 export default async function TenantLayout({ children }: { children: ReactNode }) {
-  const session = await auth();
-
-  // SEC-01: Must be authenticated
-  if (!session || !session.user) {
+  // SEC-01 / SEC-02: role and active status come from the DB (getCurrentUser), not from the session token
+  const user = await getCurrentUser();
+  if (!user) {
     redirect('/signin?callbackUrl=' + encodeURIComponent('/tenant'));
   }
 
-  // Check user role and active contract
-  let role = (session.user as any)?.role;
-  let isAllowed = false;
-
-  if (session.user.email) {
+  // Tenant pages: the owner, or a tenant account whose tenant record (by user id or e-mail) holds an Active contract
+  let isAllowed = user.role === 'owner';
+  if (user.role === 'tenant') {
     try {
       const sql = getDb();
       const u = await sql`
-        SELECT COALESCE(role, primary_role, 'guest') as effective_role,
-               (SELECT COUNT(*) FROM contracts c JOIN tenants t ON c.tenant_id = t.id WHERE t.email = ${session.user.email} AND c.status = 'Active') as active_contract_count,
-               (SELECT COUNT(*) FROM tenants WHERE email = ${session.user.email} AND status = 'Active') as active_tenant_count
-        FROM users 
-        WHERE LOWER(email) = ${session.user.email.toLowerCase()} 
-        LIMIT 1
+        SELECT
+          (SELECT COUNT(*) FROM contracts c JOIN tenants t ON c.tenant_id = t.id
+            WHERE (t.user_id = ${user.id} OR LOWER(t.email) = LOWER(${user.email})) AND c.status = 'Active') AS active_contract_count,
+          (SELECT COUNT(*) FROM tenants t WHERE (t.user_id = ${user.id} OR LOWER(t.email) = LOWER(${user.email})) AND t.status = 'Active') AS active_tenant_count
       `;
-      if (u.length > 0) {
-        const effRole = u[0].effective_role;
-        const hasActiveContract = Number(u[0].active_contract_count) > 0 || Number(u[0].active_tenant_count) > 0;
-        if (effRole === 'owner' || (effRole === 'tenant' && hasActiveContract) || (role === 'tenant' && hasActiveContract)) {
-          isAllowed = true;
-        }
-      }
-    } catch (e) {
-      // ignore
+      isAllowed = Number(u[0]?.active_contract_count) > 0 || Number(u[0]?.active_tenant_count) > 0;
+    } catch {
+      isAllowed = false;
     }
   }
 
   if (!isAllowed) {
-    // Guest or unconfirmed booking must stay on /guest
-    redirect('/guest');
+    // Staff go to their own pages; a guest or an account without an Active contract stays on /guest
+    redirect(['manager', 'keeper', 'researcher'].includes(user.role) ? roleHome(user.role, user.sub_role) : '/guest');
   }
 
+  const session = { user: { name: user.name, email: user.email, id: user.id } };
   const userName = session?.user?.name || 'ผู้ใช้งาน';
   const userEmail = session?.user?.email;
 
@@ -58,7 +49,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
       LEFT JOIN contracts c ON t.id = c.tenant_id
       LEFT JOIN rooms r ON r.id = COALESCE(t.room_id, c.room_id)
       LEFT JOIN dormitory_profile dp ON 1=1
-      WHERE t.email = ${userEmail} OR t.user_id = ${(session?.user as any)?.id || 0}
+      WHERE t.email = ${userEmail} OR t.user_id = ${user.id}
       ORDER BY c.id DESC
       LIMIT 1
     `;
