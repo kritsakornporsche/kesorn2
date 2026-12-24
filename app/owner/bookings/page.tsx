@@ -18,6 +18,7 @@ import ThaiDatePicker from '@/components/ThaiDatePicker';
 import { thaiDate, ymdTh, detectLeaseMonths } from '@/lib/thai-date';
 import type { BookingSteps } from '@/lib/booking-steps';
 import { useConfirm } from '@/components/ConfirmModalProvider';
+import { bangkokDate } from '@/lib/billing';
 
 interface Booking {
   contract_id: number;
@@ -1341,7 +1342,8 @@ export default function OwnerBookingsPage() {
                 <div className="py-3 border-b border-slate-100 space-y-4">
                   <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">2. บิลค่าแรกเข้า & เลขมิเตอร์ไฟฟ้าเริ่มต้น</h4>
 
-                  {combinedSignIssueBooking.start_date && new Date(combinedSignIssueBooking.start_date) < new Date(todayBangkok) && (
+                  {/* 31 b5: compare Bangkok calendar dates (lib/moveIn) — new Date() compared UTC midnight and flagged a same-day start */}
+                  {combinedSignIssueBooking.start_date && bangkokDate(combinedSignIssueBooking.start_date) < todayBangkok && (
                     <div className="p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex items-center gap-2">
                       <span>⚠️</span>
                       <span>
