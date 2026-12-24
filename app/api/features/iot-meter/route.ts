@@ -97,6 +97,19 @@ function deviceKeyProblem(req: NextRequest, body?: any): NextResponse | null {
 
 const STAFF_ONLY = ['owner', 'manager'] as const;
 const LAB_VIEW = ['owner', 'manager', 'researcher'] as const;
+
+/**
+ * ESP32 room → room number in the system, from IOT_DEVICE_ROOMS (31 b1), e.g. "101:T01" or "101:T01,102:5".
+ * A device room not listed here is never billed.
+ */
+function deviceRoomMap(): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const pair of String(process.env.IOT_DEVICE_ROOMS || '').split(',')) {
+    const [device, room] = pair.split(':').map((x) => x.trim());
+    if (device && room) map.set(device, room);
+  }
+  return map;
+}
 const STAFF_ACTIONS = new Set(['esp32_command', 'set_meter_reading', 'run_auto_billing_pipeline', 'execute_auto_billing']);
 let room101HardwareBaseKwh = 367.50;
 let room101LatestRawPzemKwh = 168.58;
@@ -831,6 +844,7 @@ export async function POST(req: NextRequest) {
         try {
           const sql = getDb();
           // every room the lab shows as occupied, and every room an ESP32 really reported
+          const deviceRooms = deviceRoomMap();
           const roomsToBill = Array.from(new Set([...pipelineResult.bills.map((b) => b.roomNumber), ...realEnergyByRoom.keys()]));
           for (const rawRoom of roomsToBill) {
             const real = realEnergyByRoom.get(rawRoom);
@@ -838,19 +852,23 @@ export async function POST(req: NextRequest) {
               dbSync.skipped.push({ roomNumber: rawRoom, reason: 'ไม่มีค่าจริงจาก ESP32 ในรอบนี้ — ไม่ออกบิล' });
               continue;
             }
-            const simpleNum = String(parseInt(rawRoom, 10));
-            const moduloNum = String(parseInt(rawRoom, 10) % 100);
-
-            const roomRows = await sql`
-              SELECT id, dorm_id FROM rooms 
-              WHERE room_number = ${rawRoom} 
-                 OR room_number = ${simpleNum} 
-                 OR room_number = ${moduloNum}
-              ORDER BY (room_number = ${rawRoom}) DESC
-              LIMIT 1
-            `;
+            // 31 b1: the device's room is mapped to a room in the system only by IOT_DEVICE_ROOMS — no guessing
+            // (parseInt / % 100 billed ESP32 "105" to room 5)
+            const target = deviceRooms.get(rawRoom);
+            if (!target) {
+              dbSync.skipped.push({ roomNumber: rawRoom, reason: 'ไม่ได้จับคู่ห้องนี้ใน IOT_DEVICE_ROOMS — ไม่ออกบิล' });
+              continue;
+            }
+            const roomRows = await sql`SELECT id FROM rooms WHERE room_number = ${target} LIMIT 1`;
             if (roomRows.length === 0) {
-              dbSync.skipped.push({ roomNumber: rawRoom, reason: 'ไม่พบห้องนี้ในระบบ' });
+              dbSync.skipped.push({ roomNumber: rawRoom, reason: `ไม่พบห้อง ${target} ในระบบ` });
+              continue;
+            }
+            const active = await sql`
+              SELECT id FROM contracts WHERE room_id = ${roomRows[0].id} AND status IN ('Active', 'MoveOutPending') LIMIT 1
+            `;
+            if (active.length === 0) {
+              dbSync.skipped.push({ roomNumber: rawRoom, reason: `ห้อง ${target} ไม่มีสัญญาที่มีผล — ไม่ออกบิล` });
               continue;
             }
             {
