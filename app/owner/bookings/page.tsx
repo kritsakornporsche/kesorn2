@@ -761,17 +761,21 @@ export default function OwnerBookingsPage() {
                       </div>
                     </div>
 
-                    {/* Slip preview button (only if slip exists and not in step 1) */}
-                    {item.slip_url && step !== 1 && (
+                    {/* Slip evidence (31 c3): the booking-fee slip, or that none was attached — not in step 1 */}
+                    {step !== 1 && (
                       <div className="pt-1 border-t border-slate-200/60">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewSlipUrl(item.slip_url)}
-                          className="w-full py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-all flex items-center justify-center gap-1.5"
-                        >
-                          <span>🖼️</span>
-                          <span>ดูภาพสลิปค่าจอง (฿{Number(item.booking_fee || 0).toLocaleString('th-TH')})</span>
-                        </button>
+                        {item.slip_url ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewSlipUrl(item.slip_url)}
+                            className="w-full py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 shadow-2xs transition-all flex items-center justify-center gap-1.5"
+                          >
+                            <span>🖼️</span>
+                            <span>ดูภาพสลิปค่าจอง (฿{Number(item.booking_fee || 0).toLocaleString('th-TH')})</span>
+                          </button>
+                        ) : (
+                          <p className="text-[11px] text-slate-400 font-bold">ไม่มีสลิปค่าจองแนบ</p>
+                        )}
                       </div>
                     )}
 
@@ -972,6 +976,14 @@ export default function OwnerBookingsPage() {
                     </div>
                   </div>
                 </div>
+
+                {/* Steps 1–4: what is done, what is now, who does it (31 c3, from commit 28-4) */}
+                {s && (
+                  <div className="pt-3 border-t border-slate-100 space-y-2">
+                    <StepChecklist steps={s} tone="theme" />
+                    <NextStepLine steps={s} tone="theme" />
+                  </div>
+                )}
               </div>
             );
           })
