@@ -40,7 +40,7 @@
 - [x] นโยบายเลขบัตร ปชช. = **ไม่เก็บ** (ทางของ feature-development) — ทำแล้วใน commit 16 ที่ `lib/contracts.ts` / `lib/bookings.ts` / `lib/id-card-ocr.ts` · migration 017 เขียนแล้ว (รันตอน deploy)
 - [ ] ค่าจอง 1,000 บาทยังเป็นค่าคงที่ในโค้ด (`bookingFeeFor`) — ต้องการให้แก้ได้ในหน้าตั้งค่าไหม
 - [ ] `rooms.water_rate` / `rooms.common_fee` เลิกใช้แล้ว — DROP ใน migration ภายหลังได้ไหม
-- [ ] ชื่อบัญชีพร้อมเพย์จริงของ 0636040550 (ในฐานกับในสัญญาเดิมไม่ตรงกัน)
+- [ ] ชื่อบัญชีพร้อมเพย์จริงของ <เลขพร้อมเพย์ของหอ> (ในฐานกับในสัญญาเดิมไม่ตรงกัน)
 
 **ตรวจโค้ด / merge**
 - [ ] resolve 6 ไฟล์ตามตารางในหัวข้อ 4 ของ CHANGES (API 3 ไฟล์เอาฝั่ง completeness, หน้า 2 ไฟล์แก้ทีละ hunk, ลบ `DepositRefundModal`)

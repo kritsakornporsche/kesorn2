@@ -71,7 +71,7 @@ SELECT COUNT(*) FROM move_out_requests;                                -- 19
 SELECT COUNT(*) FROM tenants   WHERE id_card_number IS NOT NULL OR id_card_image IS NOT NULL;   -- 0
 SELECT COUNT(*) FROM contracts WHERE id_card_number IS NOT NULL OR id_card_image IS NOT NULL;   -- 0
 SELECT electricity_rate, water_rate, common_fee, late_fee_per_day, cleaning_fee, promptpay_number FROM dormitory_profile;
-                                                                        -- 4.88 · 100.00 · 150.00 · 50.00 · 300.00 · 0636040550
+                                                                        -- 4.88 · 100.00 · 150.00 · 50.00 · 300.00 · <เลขพร้อมเพย์ของหอ>
 SELECT name FROM job_runs;                                             -- reminders
 ```
 ค่าไม่ตรง → หยุด (ไม่ต้องย้อนอะไร — เว็บยังใช้ `kesorn_db` เดิม) · แจ้งกลับพร้อมผล query
@@ -137,7 +137,7 @@ curl -fsS -X POST -H "Authorization: Bearer <CRON_SECRET>" http://localhost:<por
 | 4 | login **keeper** (แม่บ้าน) | `/keeper/maid` เปิดได้ |
 | 5 | owner `/owner/billing` | ค้างชำระ: ห้อง 9, 11 · ชำระแล้ว: ห้อง 20 พร้อมปุ่ม 🧾 ใบเสร็จ |
 | 6 | owner `/receipt/1643` | ใบเสร็จ ฿4,138.00 พื้นหลังเต็มหน้า |
-| 7 | owner `/owner/settings` | อัตราตามข้อ 4 · พร้อมเพย์ 0636040550 |
+| 7 | owner `/owner/settings` | อัตราตามข้อ 4 · พร้อมเพย์ <เลขพร้อมเพย์ของหอ> |
 | 8 | `/explore` (ไม่ login) | เห็นรายการห้องว่างและกดดูห้องได้ |
 ไม่ผ่าน → ดู log · แก้เร็วไม่ได้ → ย้อนกลับข้อ 8
 
