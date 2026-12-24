@@ -15,7 +15,9 @@ const STAFF_ROLES = new Set(['owner', 'manager', 'keeper', 'admin', 'platform_ad
 const SIGNABLE = new Set(['pendingownersignature', 'pendingcontract', 'pendingfirstbill']);
 // Contracts that hold a room: a new booking or walk-in for that room is refused while one exists
 // MoveOutPending: set by the move-out flow before commit 12; such contracts keep their room until the owner closes them
-export const ROOM_HOLDING_STATUSES = ['BookingApproved', 'PendingOwnerSignature', 'PendingContract', 'PendingFirstBill', 'Active', 'MoveOutPending'];
+// 31 b7: a booking request holds the room again (07de3a7 had dropped BookingRequested, so two guests could request
+// the same room and one account could hold several requests). Expiry, reject and cancel release it (lib/bookings releaseRoom).
+export const ROOM_HOLDING_STATUSES = ['BookingRequested', 'BookingApproved', 'PendingOwnerSignature', 'PendingContract', 'PendingFirstBill', 'Active', 'MoveOutPending'];
 
 export type ContractRefusal = 'room_not_found' | 'room_unavailable' | 'room_has_active_contract' | 'staff_account' | 'not_active'
   | 'no_account' | 'not_found' | 'invalid_status' | 'deposit_mismatch' | 'deposit_reason_required' | 'has_open_contract';
@@ -298,9 +300,8 @@ export async function createContractTx(client: Client, input: CreateContractInpu
       ...partyColumns(input.party)]
   )).rows.insertId;
 
-  if (input.status !== 'BookingRequested') {
-    await client.query('UPDATE rooms SET status = ? WHERE id = ?', [isActive ? 'Occupied' : 'Reserved', room.id]);
-  }
+  // 31 b7: a booking request reserves the room too (released by reject / cancel through releaseRoom)
+  await client.query('UPDATE rooms SET status = ? WHERE id = ?', [isActive ? 'Occupied' : 'Reserved', room.id]);
   return { contractId: Number(contractId), tenantId, userId, createdUser, roomNumber: String(room.room_number), dormId };
 }
 
