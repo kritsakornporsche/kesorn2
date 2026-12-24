@@ -232,6 +232,46 @@ export default function RoomsManagement() {
     }
   };
 
+  // 31 e3: add a room (owner only) — the form with blank-free defaults; the room number is typed here
+  const openAdd = () => {
+    setEditingRoom(null);
+    setFormData({
+      room_number: '',
+      room_type: 'Standard',
+      price: 4500,
+      deposit_amount: 3000,
+      booking_fee: 1000,
+      floor: 1,
+      status: 'Available',
+      images: [],
+      amenities: itemsForRoomType('Standard').map((it) => it.name),
+      ready_to_occupy_date: '',
+    });
+    setFormError(null);
+    setIsModalOpen(true);
+  };
+
+  // 31 e3: delete a room (owner only) after the system's confirm box; the server refuses a room with a contract,
+  // a tenant or a bill still to pay
+  const handleDelete = async (room: Room) => {
+    const ok = await confirm({
+      title: `ลบห้อง ${room.room_number}?`,
+      description: 'ลบได้เฉพาะห้องที่ไม่มีสัญญาและไม่มีบิลค้างชำระ เมื่อลบแล้วกู้คืนไม่ได้',
+      confirmText: 'ลบห้อง',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    const res = await fetch(`/api/rooms/${room.id}`, { method: 'DELETE' });
+    const data = await res.json().catch(() => null);
+    if (data?.success) {
+      await alert({ title: 'ลบห้องแล้ว', description: data.message || `ลบห้อง ${room.room_number} แล้ว`, variant: 'success' });
+      if (ownerDormId) fetchRooms(ownerDormId);
+    } else {
+      await alert({ title: 'ลบห้องไม่ได้', description: res.status === 401 || res.status === 403 ? NO_RIGHT : data?.message || 'ลบห้องไม่สำเร็จ', variant: 'danger' });
+    }
+  };
+  const canDelete = (room: Room) => !room.contract_id && !room.tenant_name && (room.status === 'Available' || room.status === 'Maintenance');
+
   const handleEdit = (room: Room) => {
     setEditingRoom(room);
     
@@ -455,6 +495,15 @@ export default function RoomsManagement() {
           >
             บิลทั้งหอ
           </Link>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={openAdd}
+              className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-black text-xs shadow-xs flex items-center gap-1.5 transition-all bg-primary text-white hover:bg-primary/90 active:scale-95 cursor-pointer whitespace-nowrap"
+            >
+              + เพิ่มห้อง
+            </button>
+          )}
           {canEdit && (
             <button 
               type="button"
@@ -705,6 +754,15 @@ export default function RoomsManagement() {
                               ✏️ แก้ไข
                             </button>
                           )}
+                          {canEdit && canDelete(room) && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(room)}
+                              className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[10px] font-bold transition-colors cursor-pointer"
+                            >
+                              ลบห้อง
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -936,6 +994,15 @@ export default function RoomsManagement() {
                            แก้ไขข้อมูล
                         </button>
                       )}
+                      {canEdit && canDelete(room) && (
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(room)}
+                          className="px-3 bg-rose-50 text-rose-700 py-2.5 rounded-xl text-xs font-bold border border-rose-200 hover:bg-rose-100 transition-all cursor-pointer"
+                        >
+                          ลบห้อง
+                        </button>
+                      )}
                    </div>
                 </div>
               </div>
@@ -951,7 +1018,7 @@ export default function RoomsManagement() {
              {/* Header - Clean without icon & subtitle */}
              <div className="bg-card border-b border-border px-6 py-4 sm:px-8 sm:py-4 flex items-center justify-between relative shrink-0">
                 <h2 className="text-lg sm:text-xl font-black tracking-tight text-foreground">
-                  แก้ไขข้อมูลห้อง {formData.room_number || '-'}
+                  {editingRoom ? `แก้ไขข้อมูลห้อง ${formData.room_number || '-'}` : 'เพิ่มห้องใหม่'}
                 </h2>
                 <button
                   type="button"
@@ -1033,15 +1100,16 @@ export default function RoomsManagement() {
                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pb-3.5 border-b border-slate-100">
                        <div className="space-y-1">
                          <label className="block text-[10px] font-black text-muted-foreground uppercase tracking-wider">
-                           หมายเลขห้อง <span className="text-[9px] text-amber-500 font-bold">(คงที่)</span>
+                           หมายเลขห้อง {editingRoom && <span className="text-[9px] text-amber-500 font-bold">(คงที่)</span>}
                          </label>
                          <input 
                            type="text" 
                            required
-                           readOnly
-                           disabled
+                           readOnly={!!editingRoom}
+                           disabled={!!editingRoom}
                            value={formData.room_number}
-                           className="w-full px-3 py-2 bg-secondary/60 border border-border rounded-xl outline-none font-black text-muted-foreground text-sm cursor-not-allowed select-none"
+                           onChange={(e) => setFormData({ ...formData, room_number: e.target.value.trim() })}
+                           className="w-full px-3 py-2 bg-secondary/60 border border-border rounded-xl outline-none font-black text-muted-foreground text-sm disabled:cursor-not-allowed select-none"
                            placeholder="101"
                          />
                        </div>

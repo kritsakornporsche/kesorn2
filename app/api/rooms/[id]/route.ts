@@ -202,9 +202,19 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       }, { status: 400 });
     }
 
+    // 31 e3: nor a room with a bill still to pay (bills are linked by room number)
+    const room = (await sql`SELECT room_number FROM rooms WHERE id = ${id} LIMIT 1`)[0];
+    if (!room) return NextResponse.json({ success: false, message: 'ไม่พบห้องพัก' }, { status: 404 });
+    const openBills = await sql`
+      SELECT id FROM bills WHERE room_number = ${room.room_number} AND LOWER(status) NOT IN ('paid', 'cancelled', 'canceled') LIMIT 1
+    `;
+    if (openBills.length > 0) {
+      return NextResponse.json({ success: false, message: `ลบห้อง ${room.room_number} ไม่ได้ เพราะยังมีบิลค้างชำระ (บิล #${openBills[0].id})` }, { status: 400 });
+    }
+
     await sql`DELETE FROM rooms WHERE id = ${id}`;
 
-    return NextResponse.json({ success: true, message: 'Room deleted successfully' }, { status: 200 });
+    return NextResponse.json({ success: true, message: `ลบห้อง ${room.room_number} แล้ว` }, { status: 200 });
   } catch (error: any) {
     console.error('Error deleting room:', error);
     return NextResponse.json({ success: false, message: 'Failed to delete room', error: error.message }, { status: 500 });
