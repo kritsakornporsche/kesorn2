@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { roomTypeLabel } from '@/lib/room-types';
 
 export interface HubRoom {
   id: number;
@@ -146,7 +147,7 @@ export default function RoomHubDrawer({
           <div>
             <h2 className="text-lg font-black text-slate-900">ห้อง {room.room_number}</h2>
             <p className="text-xs text-slate-500">
-              {room.room_type || 'Standard'} · ชั้น {room.floor || 1} · ฿{Number(room.price || 0).toLocaleString()}/เดือน
+              {roomTypeLabel(room.room_type || 'Standard')} · ชั้น {room.floor || 1} · ฿{Number(room.price || 0).toLocaleString()}/เดือน
             </p>
           </div>
           <button
