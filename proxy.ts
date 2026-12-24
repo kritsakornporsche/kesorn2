@@ -7,7 +7,7 @@ import type { NextRequest } from 'next/server';
  */
 export default function proxy(req: NextRequest) {
   const { nextUrl } = req;
-  const protectedPrefixes = ['owner', 'tenant', 'keeper'];
+  const protectedPrefixes = ['owner', 'tenant', 'keeper', 'guest', 'researcher']; // 31 b3 (SEC-01): /guest, /researcher need sign-in
   const pathParts = nextUrl.pathname.split('/');
   const currentPrefix = pathParts[1];
 
