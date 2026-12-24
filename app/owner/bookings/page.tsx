@@ -897,6 +897,10 @@ export default function OwnerBookingsPage() {
                             <span className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg">
                               {item.booking_status === 'Rejected' ? 'ปฏิเสธแล้ว' : item.booking_status === 'Expired' ? 'หมดเวลา' : 'ยกเลิกแล้ว'}
                             </span>
+                            {/* 31 e5: why it was cancelled / rejected / expired (the API sends cancel_reason) */}
+                            <span data-cancel-reason className="basis-full text-[11px] text-slate-600">
+                              เหตุผล: {item.cancel_reason?.trim() || 'ไม่ระบุเหตุผล'}
+                            </span>
                             {/* commit 29b-2: the owner says how the fee was received (recorded as a normal payment) */}
                             {(['transfer', 'cash'] as const).map((m) => (
                               <button
