@@ -67,7 +67,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             ? `ได้รับเงินประกันคืน ฿${formatBaht(r.refund)} ภายในวันที่ ${new Date(`${r.refundDueDate}T00:00:00+07:00`).toLocaleDateString('th-TH')}`
             : r.tenantStillOwes > 0 ? `ยังมียอดค้างชำระ ฿${formatBaht(r.tenantStillOwes)} หลังหักเงินประกัน` : 'ปิดเรื่องย้ายออกแล้ว',
           r.closed ? '/guest/move-out/summary' : '/tenant/move-out', now);
-        return NextResponse.json({ success: true, message: r.closed ? 'หักเงินประกันและปิดเรื่องแล้ว' : 'หักเงินประกันแล้ว รอบันทึกการคืนเงิน', data: r });
+        return NextResponse.json({
+          success: true,
+          message: r.closed ? 'หักเงินประกันและปิดเรื่องแล้ว'
+            : r.refund > 0 ? 'หักเงินประกันแล้ว รอบันทึกการคืนเงิน'
+            : `หักเงินประกันแล้ว ผู้เช่ายังค้าง ฿${formatBaht(r.tenantStillOwes)} — ปิดเรื่องอัตโนมัติเมื่อผู้เช่าชำระครบ`,
+          data: r,
+        });
       }
       case 'refund': {
         const r = await recordRefund(targetId, { file: body.file }, user, now);

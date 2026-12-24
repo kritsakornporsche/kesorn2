@@ -191,7 +191,7 @@ export async function recordPaymentInTransaction(client: TxClient, billId: numbe
   const rates = await getRates(getDb());
   {
     const { rows } = await client.query(
-      'SELECT id, amount, room_amount, is_first_bill, status, bill_type, due_date, late_fee_rate, dorm_id, room_number, title, billing_cycle FROM bills WHERE id = ? FOR UPDATE',
+      'SELECT id, tenant_id, amount, room_amount, is_first_bill, status, bill_type, due_date, late_fee_rate, dorm_id, room_number, title, billing_cycle FROM bills WHERE id = ? FOR UPDATE',
       [billId]
     );
     const bill = rows[0];
@@ -265,6 +265,11 @@ export async function recordPaymentInTransaction(client: TxClient, billId: numbe
       );
     }
     if (newStatus !== bill.status) await logStatus(client, billId, bill.status, newStatus, null, input.recordedBy || null);
+    // 31 f3: the last of a move-out's dues paid → the move-out is closed and the account goes back to guest
+    if (coversAll && input.method !== 'deposit_offset' && bill.tenant_id) {
+      const { closeMoveOutWhenPaid } = await import('@/lib/moveOut');
+      await closeMoveOutWhenPaid(client as unknown as Parameters<typeof closeMoveOutWhenPaid>[0], Number(bill.tenant_id), input.recordedBy, input.paidAt);
+    }
 
     return {
       ok: true, paymentId, status: newStatus, required, lateFee, daysOverdue,

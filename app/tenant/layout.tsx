@@ -3,6 +3,8 @@ import { getCurrentUser } from '@/lib/authz';
 import { roleHome } from '@/lib/role-home';
 import { getDb } from '@/lib/db';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { hasMoveOutDues } from '@/lib/moveOut';
 
 import TenantSidebar from './components/TenantSidebar';
 import TenantBottomNav from './components/TenantBottomNav';
@@ -29,6 +31,13 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     } catch {
       isAllowed = false;
     }
+  }
+
+  // 31 f3: a returned room with dues larger than the deposit — only the billing and move-out pages until it is paid
+  if (!isAllowed && user.role === 'tenant' && (await hasMoveOutDues(user))) {
+    const path = (await headers()).get('x-pathname') || '';
+    if (path.startsWith('/tenant/billing') || path.startsWith('/tenant/move-out')) isAllowed = true;
+    else redirect('/tenant/billing');
   }
 
   if (!isAllowed) {

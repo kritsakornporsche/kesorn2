@@ -784,10 +784,15 @@ export function settleMoveOut(settlementId: number, by: Actor, now: Date) {
     );
 
     const left = await outstandingBills(client, s.tenant_id, feeAsOf, false);
-    if (refund === 0) await closeLocked(client, { ...s, state: 'Settled' }, base.billIds, by, now);
+    const tenantStillOwes = round2(left.reduce((sum, b) => sum + b.outstanding, 0));
+    // 31 f3: nothing to refund and nothing owed → closed now. Dues larger than the deposit: the bills keep what is left
+    // (Partial, the difference bill), the move-out stays Settled and the account stays tenant (billing and move-out
+    // pages only) until the tenant pays it; closeMoveOutWhenPaid closes it then.
+    const closed = refund === 0 && tenantStillOwes <= 0;
+    if (closed) await closeLocked(client, { ...s, state: 'Settled' }, base.billIds, by, now);
     return {
-      deposit: deposit.amount ?? 0, offsetTotal, forfeit, refund, refundDueDate: dueDate, closed: refund === 0,
-      tenantStillOwes: round2(left.reduce((sum, b) => sum + b.outstanding, 0)), tenantUserId: (s.tenant_user_id as number) || null,
+      deposit: deposit.amount ?? 0, offsetTotal, forfeit, refund, refundDueDate: dueDate, closed,
+      tenantStillOwes, tenantUserId: (s.tenant_user_id as number) || null,
     };
   });
 }
@@ -811,6 +816,38 @@ export async function recordRefund(settlementId: number, input: { file: unknown 
   });
   if (!result.ok) deleteRefundFile(stored);
   return result;
+}
+
+/**
+ * 31 f3: after a tenant payment, a move-out settled with nothing to refund but dues left over is closed once nothing is
+ * owed any more (inside the payment's transaction). Returns the closed settlement id, or null.
+ */
+export async function closeMoveOutWhenPaid(client: Client, tenantId: number | null | undefined, byUserId: number | null | undefined, now: Date) {
+  if (!tenantId) return null;
+  const row = (await client.query(
+    "SELECT id FROM move_out_settlements WHERE tenant_id = ? AND state = 'Settled' AND COALESCE(refund_amount, 0) = 0 ORDER BY id DESC LIMIT 1",
+    [tenantId]
+  )).rows[0];
+  if (!row) return null;
+  const s = await lockSettlement(client, Number(row.id));
+  if (s.state !== 'Settled' || Number(s.refund_amount || 0) !== 0) return null;
+  const left = await outstandingBills(client, s.tenant_id, lateFeeDate(s, now), false);
+  if (round2(left.reduce((sum, b) => sum + b.outstanding, 0)) > 0) return null;
+  const base = await depositBase(client, s.contract_id);
+  await closeLocked(client, s, base.billIds, { id: (byUserId || null) as unknown as number, role: 'tenant' }, now);
+  return Number(s.id);
+}
+
+/** Tenant accounts whose move-out is settled but still owe the rest (billing and move-out pages stay open to them). */
+export async function hasMoveOutDues(user: Actor): Promise<boolean> {
+  return withRetry(async (client) => {
+    const ids = await tenantIdsOf(client, user);
+    if (ids.length === 0) return false;
+    const row = (await client.query(
+      "SELECT id FROM move_out_settlements WHERE tenant_id IN (?) AND state = 'Settled' AND COALESCE(refund_amount, 0) = 0 LIMIT 1", [ids]
+    )).rows[0];
+    return !!row;
+  });
 }
 
 /** Close: the contract's deposit Liability must be 0; the account goes back to guest unless it holds another room. */

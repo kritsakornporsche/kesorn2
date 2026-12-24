@@ -26,7 +26,10 @@ export default function proxy(req: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  // 31 f3: the page path for server layouts (the tenant layout opens only billing / move-out to a tenant with move-out dues)
+  const headers = new Headers(req.headers);
+  headers.set('x-pathname', nextUrl.pathname);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {

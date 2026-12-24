@@ -568,6 +568,9 @@ function MoneyBlock({ s, act, url }: { s: Settlement; act: ReturnType<typeof use
           {fileError && <p className="text-rose-600 font-bold">✕ {fileError}</p>}
         </div>
       )}
+      {s.state === 'Settled' && m.refund === 0 && (
+        <p className="text-amber-800 font-bold">รอผู้เช่าชำระส่วนต่าง {baht(s.outstanding_total)} — ปิดเรื่องอัตโนมัติเมื่อชำระครบ</p>
+      )}
       {s.state === 'Closed' && (
         <p className="text-emerald-700 font-bold">
           ✓ ปิดเรื่องแล้ว{m.refunded_at ? ` · คืนเงินเมื่อ ${new Date(m.refunded_at).toLocaleString('th-TH')}` : ''}
