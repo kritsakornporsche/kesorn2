@@ -223,6 +223,10 @@ export default function OwnerReportsPage() {
                 <div className="p-4">
                   <p className="text-[11px] font-bold text-slate-500">เงินประกันที่ถืออยู่</p>
                   <p className="text-xl font-black font-mono text-primary mt-0.5">{formatBaht(money.depositsHeld)}</p>
+                  {/* 31 e6: deposits of contracts from before the new accounts are not in this figure — say how much */}
+                  {legacyDepositNote(money.legacyDeposits) && (
+                    <p data-legacy-deposit-note className="text-[11px] text-amber-700 mt-1.5 leading-snug">{legacyDepositNote(money.legacyDeposits)}</p>
+                  )}
                 </div>
               </div>
 
