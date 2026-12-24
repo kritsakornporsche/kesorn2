@@ -253,12 +253,16 @@ export async function GET(request: Request) {
           detectedOwnerId = tenantRows[0].owner_id;
           detectedDormName = tenantRows[0].dorm_name;
         } else {
-          // 2. Check contracts table
+          // 2. Check contracts table — 31 d2: contracts has no dorm_id; the dorm is the room's (contracts.room_id →
+          //    rooms.dorm_id), and contracts.tenant_id is a tenants.id, so the user is matched through tenants
           const contractRows = await sql`
-            SELECT c.dorm_id, dr.owner_id, dr.dorm_name 
-            FROM contracts c 
-            JOIN dormitory_registry dr ON c.dorm_id = dr.id 
-            WHERE c.tenant_id = ${user.id}
+            SELECT r.dorm_id, dr.owner_id, dr.dorm_name
+            FROM contracts c
+            JOIN tenants t ON t.id = c.tenant_id
+            JOIN rooms r ON r.id = c.room_id
+            JOIN dormitory_registry dr ON r.dorm_id = dr.id
+            WHERE t.user_id = ${user.id} OR t.email = ${session.user.email}
+            ORDER BY c.id DESC
             LIMIT 1
           `;
           if (contractRows.length > 0) {
