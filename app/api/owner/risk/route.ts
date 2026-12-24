@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 // Room risk (commit 29): computed from real data in lib/risk — electricity units against the room's 3-cycle average,
 // overdue bills, days left on the Active contract. Rooms without data are "ข้อมูลไม่พอ", not a made-up score.
 export async function GET() {
-  const guard = await requireRole(['owner', 'manager', 'researcher']);
+  const guard = await requireRole(['owner', 'manager']); // 31 c1: owner / manager only (researchers use /api/researcher/risk-analysis)
   if ('response' in guard) return guard.response;
   try {
     const rooms = await computeRoomRisks(getDb(), new Date());
@@ -33,7 +33,7 @@ export async function GET() {
 
 // Push an alert about one room (its real figures) to owner / manager devices
 export async function POST(req: Request) {
-  const guard = await requireRole(['owner', 'manager', 'researcher']);
+  const guard = await requireRole(['owner', 'manager']); // 31 c1: owner / manager only (researchers use /api/researcher/risk-analysis)
   if ('response' in guard) return guard.response;
   try {
     const body = await req.json().catch(() => ({}));
