@@ -59,20 +59,16 @@ struct WifiConfig {
   const char* identity;  // สำหรับ Enterprise
 };
 
-// รายการ Wi-Fi ที่รองรับ เรียงตามลำดับความสำคัญ (ตรวจสอบและเชื่อมต่ออันที่เจอสัญญาณก่อน)
-const WifiConfig knownNetworks[] = {
-  { "2k4pache",    "0636040550",   WIFI_TYPE_PSK,        nullptr,    nullptr },     // เครือข่ายหลักใหม่
-  { "famui wifi",  "Zn@27124700",  WIFI_TYPE_ENTERPRISE, "66020228", "66020228" }, // WPA2-Enterprise มหาวิทยาลัย
-  { "Buain_2.4G",  "2535372188",   WIFI_TYPE_PSK,        nullptr,    nullptr },     // เครือข่ายสำรอง 1
-  { "Kesorn_Wifi", "",             WIFI_TYPE_OPEN,       nullptr,    nullptr }      // เครือข่ายสำรอง 2
-};
+// รายการ Wi-Fi อยู่ในไฟล์ wifi_secrets.h (ไม่ commit — อยู่ใน .gitignore)
+// คัดลอก wifi_secrets.example.h เป็น wifi_secrets.h แล้วใส่ชื่อและรหัส Wi-Fi จริง
+#include "wifi_secrets.h"
 
 const int TOTAL_NETWORKS = sizeof(knownNetworks) / sizeof(knownNetworks[0]);
 
 const char* SERVER_URL    = "https://dev-kesorn.phannext.com/api/features/iot-meter";
 const char* ROOM_NUMBER   = "101";
 const char* DEVICE_ID     = "ESP32-PZEM-101";
-const char* IOT_API_KEY   = "KESORN2-ESP32-SMARTMETER-2026";
+const char* IOT_API_KEY   = "SET-IOT_DEVICE_KEY-FROM-SERVER-ENV";  // must equal IOT_DEVICE_KEY in the server .env (never commit the real key)
 
 // ---------------- 2. ตั้งค่าขาพิน GPIO บนบอร์ด ESP32 ---------------------
 #define PZEM_RX_PIN   16  // GPIO 16 (RX2) ต่อเข้า TX ของ PZEM

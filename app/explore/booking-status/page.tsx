@@ -181,8 +181,8 @@ export default function BookingStatusPage() {
             expectedAmount: data.session.expectedAmount,
             sessionId: data.session.sessionId,
             status: data.session.status,
-            promptpayNumber: data.session.promptpayNumber || '063-604-0550',
-            promptpayName: data.session.promptpayName || 'นาย กฤษกร บัวอินทร์',
+            promptpayNumber: data.session.promptpayNumber || '',
+            promptpayName: data.session.promptpayName || '',
           });
         }
       })
@@ -343,6 +343,7 @@ export default function BookingStatusPage() {
               {booking.status === 'BookingRequested' && (
                 <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold text-amber-800">
                   ส่งคำขอจองแล้ว รอหอพักอนุมัติ
+                  <span className="block mt-1 text-amber-300/90">{BOOKING_REQUEST_NOTE}</span>
                 </div>
               )}
 

@@ -73,3 +73,8 @@ data/
 
 /storage/
 
+# DB backups / dumps taken before migrations (never commit — real data)
+docs/review/*.sql
+
+# ESP32 Wi-Fi credentials (copy wifi_secrets.example.h → wifi_secrets.h)
+iot/**/wifi_secrets.h

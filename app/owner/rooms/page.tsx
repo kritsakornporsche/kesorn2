@@ -8,7 +8,7 @@ import RoomHubDrawer, { type HubRoom } from '@/components/owner/RoomHubDrawer';
 import Image from 'next/image';
 import { formatBaht } from '@/lib/format';
 import { statusText } from '@/lib/status-text';
-import { badRoomNumber, isManualRoomStatus, isNegative } from '@/lib/room-fields';
+import { isManualRoomStatus, isNegative, roomFormProblem } from '@/lib/room-fields';
 import { ROOM_TYPES, roomTypeLabel } from '@/lib/room-types';
 import { itemsForRoomType } from '@/lib/room-items';
 import { isTestRoom } from '@/lib/test-rooms';
@@ -68,10 +68,11 @@ export default function RoomsManagement() {
   const [formData, setFormData] = useState({
     room_number: '',
     room_type: 'Standard',
-    price: 4500,
-    deposit_amount: 3000,
-    booking_fee: 1000,
-    floor: 1,
+    // 29b-3: a number box may be left blank ('') — save stays disabled until it is filled
+    price: 4500 as number | '',
+    deposit_amount: 3000 as number | '',
+    booking_fee: 1000 as number | '',
+    floor: 1 as number | '',
     status: 'Available',
     images: [] as string[],
     amenities: itemsForRoomType('Standard').map((it) => it.name) as string[],
@@ -81,7 +82,8 @@ export default function RoomsManagement() {
   const [ownerDormId, setOwnerDormId] = useState<number | null>(1);
   // The rates monthly bills actually use (dormitory_profile via /api/rates), not per-room columns
   const userRole = (session?.user as any)?.role;
-  const canEdit = ['owner', 'manager', 'researcher'].includes(userRole);
+  // commit 29b-2: add / edit / delete rooms is the owner's (24b); manager and researcher see the rooms read-only
+  const canEdit = userRole === 'owner';
   const [formError, setFormError] = useState<string | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -147,11 +149,15 @@ export default function RoomsManagement() {
   }, [authStatus, session, router]);
 
   // commit 24 / 28a: number fields cannot go negative — "-" "e" "+" cannot be typed (lib/number-input); save stays disabled as a guard
-  const formNegative = !!badRoomNumber(formData);
+  // commit 29b-3: a blank field too, with the reason shown above the buttons
+  const formProblem = roomFormProblem(formData);
+  const priceVal = Number(formData.price) || 0;
+  const depositVal = Number(formData.deposit_amount) || 0;
+  const blankOr = (v: string, n: number) => (v.trim() === '' ? '' : n);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting || isCompressing || formNegative) return;
+    if (isSubmitting || isCompressing || formProblem) return;
     const depNum = Number(formData.deposit_amount) || 0;
     const priceNum = Number(formData.price) || 0;
     const feeNum = Number(formData.booking_fee) || 0;
@@ -1064,7 +1070,7 @@ export default function RoomsManagement() {
                          <input 
                            type="number" {...NUMBER_INPUT_PROPS} 
                            value={formData.floor}
-                           onChange={(e) => setFormData({...formData, floor: parseInt(e.target.value) || 1})}
+                           onChange={(e) => setFormData({...formData, floor: blankOr(e.target.value, parseInt(e.target.value) || 0)})}
                            className="w-full px-3 py-2 bg-background border border-border rounded-xl font-black outline-none text-foreground focus:border-primary transition-all text-sm"
                          />
                        </div>
@@ -1185,10 +1191,10 @@ export default function RoomsManagement() {
                              onChange={(e) => {
                                const p = parseFloat(e.target.value) || 0;
                                const maxDep = p * 2;
-                               const newDep = (!editingRoom && (!formData.deposit_amount || formData.deposit_amount === formData.price * 2 || formData.deposit_amount === 3000))
+                               const newDep = (!editingRoom && (!depositVal || depositVal === priceVal * 2 || depositVal === 3000))
                                  ? maxDep
-                                 : Math.min(formData.deposit_amount, maxDep);
-                               setFormData({ ...formData, price: p, deposit_amount: newDep });
+                                 : Math.min(depositVal, maxDep);
+                               setFormData({ ...formData, price: blankOr(e.target.value, p), deposit_amount: newDep });
                              }}
                              className="w-full pl-8 pr-14 py-2 bg-background border border-primary/30 rounded-xl font-black outline-none text-foreground text-base focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                              placeholder="4500"
@@ -1204,7 +1210,7 @@ export default function RoomsManagement() {
                              🛡️ เงินประกัน (Deposit)
                            </label>
                            <span className="text-[10px] text-muted-foreground font-bold">
-                             สูงสุด ฿{(formData.price * 2).toLocaleString()}
+                             สูงสุด ฿{(priceVal * 2).toLocaleString()}
                            </span>
                          </div>
                          <div className="relative">
@@ -1212,7 +1218,7 @@ export default function RoomsManagement() {
                            <input 
                              type="number" {...NUMBER_INPUT_PROPS} 
                              value={formData.deposit_amount}
-                             onChange={(e) => setFormData({...formData, deposit_amount: parseFloat(e.target.value) || 0})}
+                             onChange={(e) => setFormData({...formData, deposit_amount: blankOr(e.target.value, parseFloat(e.target.value) || 0)})}
                              className={`w-full pl-7 pr-3 py-1.5 bg-background border rounded-xl font-bold text-foreground text-sm outline-none transition-all ${
                                Number(formData.deposit_amount) + Number(formData.price) > Number(formData.price) * 3
                                  ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/30'
@@ -1226,10 +1232,10 @@ export default function RoomsManagement() {
                          <div className="flex items-center gap-1.5 pt-0.5">
                            <button
                              type="button"
-                             onClick={() => setFormData({ ...formData, deposit_amount: formData.price })}
+                             onClick={() => setFormData({ ...formData, deposit_amount: priceVal })}
                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
                            >
-                             1 เท่า (฿{formData.price.toLocaleString()})
+                             1 เท่า (฿{priceVal.toLocaleString()})
                            </button>
                          </div>
                        </div>
@@ -1241,7 +1247,7 @@ export default function RoomsManagement() {
                              🏷️ ค่าจองห้องพัก (Booking Fee)
                            </label>
                            <span className="text-[10px] text-muted-foreground font-bold">
-                             เป็นส่วนหนึ่งของเงินประกัน (สูงสุด ฿{formData.deposit_amount.toLocaleString()})
+                             เป็นส่วนหนึ่งของเงินประกัน (สูงสุด ฿{depositVal.toLocaleString()})
                            </span>
                          </div>
                          <div className="relative">
@@ -1249,7 +1255,7 @@ export default function RoomsManagement() {
                            <input 
                              type="number" {...NUMBER_INPUT_PROPS} 
                              value={formData.booking_fee}
-                             onChange={(e) => setFormData({...formData, booking_fee: parseFloat(e.target.value) || 0})}
+                             onChange={(e) => setFormData({...formData, booking_fee: blankOr(e.target.value, parseFloat(e.target.value) || 0)})}
                              className={`w-full pl-7 pr-3 py-1.5 bg-background border rounded-xl font-bold text-foreground text-sm outline-none transition-all ${
                                Number(formData.booking_fee) > Number(formData.deposit_amount)
                                  ? 'border-rose-500 focus:ring-2 focus:ring-rose-500/30'
@@ -1277,15 +1283,15 @@ export default function RoomsManagement() {
                            </button>
                            <button
                              type="button"
-                             onClick={() => setFormData({ ...formData, booking_fee: Math.round(formData.deposit_amount * 0.5) })}
+                             onClick={() => setFormData({ ...formData, booking_fee: Math.round(depositVal * 0.5) })}
                              className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-secondary hover:bg-secondary/80 text-foreground transition-all cursor-pointer"
                            >
-                             50% ของเงินประกัน (฿{Math.round(formData.deposit_amount * 0.5).toLocaleString()})
+                             50% ของเงินประกัน (฿{Math.round(depositVal * 0.5).toLocaleString()})
                            </button>
                          </div>
                          {Number(formData.booking_fee) > Number(formData.deposit_amount) && (
                            <p className="text-[10px] text-rose-600 font-bold">
-                             ⚠️ ค่าจองต้องไม่เกินเงินประกันสัญญา (฿{formData.deposit_amount.toLocaleString()})
+                             ⚠️ ค่าจองต้องไม่เกินเงินประกันสัญญา (฿{depositVal.toLocaleString()})
                            </p>
                          )}
                        </div>
@@ -1347,6 +1353,12 @@ export default function RoomsManagement() {
                        </p>
                      )}
 
+                     {!formError && formProblem && (
+                       <p data-form-problem className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs font-bold text-center">
+                         ⚠️ {formProblem.message}
+                       </p>
+                     )}
+
                      {/* 3. ปุ่มการทำงาน (Action Buttons) */}
                      <div className="flex gap-2.5 pt-2 shrink-0">
                        <button 
@@ -1358,7 +1370,7 @@ export default function RoomsManagement() {
                        </button>
                        <button 
                          type="submit" 
-                         disabled={isSubmitting || isCompressing || formNegative || (Number(formData.deposit_amount) + Number(formData.price) > Number(formData.price) * 3)}
+                         disabled={isSubmitting || isCompressing || !!formProblem || (depositVal + priceVal > priceVal * 3)}
                          className="flex-[2] py-2.5 bg-primary text-white font-black rounded-xl shadow-lg hover:brightness-110 active:scale-95 transition-all text-xs disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                        >
                          {isSubmitting ? (

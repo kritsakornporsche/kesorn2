@@ -91,7 +91,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
   try {
     const session = await auth();
     const userRole = (session?.user as any)?.role;
-    if (!session || !['owner', 'manager', 'researcher'].includes(userRole)) {
+    if (!session || userRole !== 'owner') { // commit 29b-2: owner only (24b); manager / researcher read only
       return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
     }
 
@@ -176,9 +176,37 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  return NextResponse.json({
-    success: false,
-    error: 'dorm_fixed_rooms',
-    message: 'หอพักกำหนดห้องพักไว้คงที่ 20 ห้อง ไม่อนุญาตให้ลบห้องพัก'
-  }, { status: 403 });
+  try {
+    const session = await auth();
+    const userRole = (session?.user as any)?.role;
+    if (!session || userRole !== 'owner') { // commit 29b-2: owner only (24b); manager / researcher read only
+      return NextResponse.json({ success: false, message: 'Unauthorized' }, { status: 401 });
+    }
+
+    const resolvedParams = await params;
+    const id = resolvedParams.id;
+
+    if (!id) {
+      return NextResponse.json({ success: false, message: 'Room ID is required' }, { status: 400 });
+    }
+
+    const sql = getDormDbFromSession(session);
+    
+    // Check if room has active contracts, bills, or readings
+    const relatedContracts = await sql`SELECT id FROM contracts WHERE room_id = ${id} LIMIT 1`;
+    const relatedTenants = await sql`SELECT id FROM tenants WHERE room_id = ${id} LIMIT 1`;
+    if (relatedContracts.length > 0 || relatedTenants.length > 0) {
+      return NextResponse.json({
+        success: false,
+        message: 'ไม่สามารถลบห้องพักนี้ได้เนื่องจากมีข้อมูลสัญญาเช่าหรือผู้เช่าผูกอยู่ กรุณาปรับสถานะห้องเป็นปิดปรับปรุง (Maintenance) แทน'
+      }, { status: 400 });
+    }
+
+    await sql`DELETE FROM rooms WHERE id = ${id}`;
+
+    return NextResponse.json({ success: true, message: 'Room deleted successfully' }, { status: 200 });
+  } catch (error: any) {
+    console.error('Error deleting room:', error);
+    return NextResponse.json({ success: false, message: 'Failed to delete room', error: error.message }, { status: 500 });
+  }
 }

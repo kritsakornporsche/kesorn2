@@ -396,7 +396,7 @@ export default function WalkInTenantModal({ isOpen, onClose, onSuccess, initialR
                     เบอร์โทรศัพท์ผู้เช่า <span className="text-red-500">*</span>
                   </label>
                   <input
-                    placeholder="เช่น 0636040550"
+                    placeholder="เช่น 0812345678"
                     value={phone}
                     {...PHONE_INPUT_PROPS}
                     onChange={(e) => setPhone(phoneDigits(e.target.value))}

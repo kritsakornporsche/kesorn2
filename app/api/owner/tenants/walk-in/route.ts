@@ -19,7 +19,7 @@ import { parsePhone } from '@/lib/phone';
  *    - name = full name from ID card
  *    - role = 'guest', primary_role = 'guest'
  *    - email = entered email
- *    - password = phone number hash (e.g. 0636040550)
+ *    - password = phone number hash (e.g. 0812345678)
  * 3. Creates tenant record with status 'Pending'
  * 4. Booking fee: a PromptPay slip verified by SlipOK (anti-replay + validation), or cash received by the
  *    owner/manager on site (paymentMethod 'cash': exactly the server's booking fee, recorded with a receipt)

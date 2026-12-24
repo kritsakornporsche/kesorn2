@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { requireRole } from '@/lib/authz';
 
+// commit 29: signed-in owner / manager / researcher only
 export async function GET() {
   const authRes = await requireRole(['researcher', 'owner', 'manager', 'admin', 'platform_admin']);
   if ('response' in authRes) return authRes.response;
